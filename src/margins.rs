@@ -624,21 +624,26 @@ pub fn stability_margins_all(
             let md = |w: f64| g(w).map_or(f64::NAN, |x| x.norm()) - 1.0;
             let dstab = |w: f64| (g(w).unwrap_or(c64::new(f64::NAN, 0.0)) + 1.0).norm();
             let sign = |x: f64| if x > 0.0 { 1.0 } else if x < 0.0 { -1.0 } else { 0.0 };
+            // values at the grid points are the data itself (the spline
+            // interpolates them), so only the root/minimum searches interpolate
+            let node: &Vec<c64> = &f.fresp[0][0];
+            let n_arg: Vec<f64> = node.iter().map(|x| sign((-x).arg())).collect();
+            let n_md: Vec<f64> = node.iter().map(|x| sign(x.norm() - 1.0)).collect();
             let mut w_180 = Vec::new();
             for i in 0..om.len().saturating_sub(1) {
-                if sign(arg(om[i + 1])) != sign(arg(om[i])) && g(om[i])?.re <= 0.0 {
+                if n_arg[i + 1] != n_arg[i] && node[i].re <= 0.0 {
                     w_180.push(brentq(arg, om[i], om[i + 1])?);
                 }
             }
             let w180_resp = w_180.iter().map(|&w| g(w)).collect::<Result<Vec<_>>>()?;
             let mut wc = Vec::new();
             for i in 0..om.len().saturating_sub(1) {
-                if sign(md(om[i + 1])) != sign(md(om[i])) {
+                if n_md[i + 1] != n_md[i] {
                     wc.push(brentq(md, om[i], om[i + 1])?);
                 }
             }
             let wc_resp = wc.iter().map(|&w| g(w)).collect::<Result<Vec<_>>>()?;
-            let ds: Vec<f64> = om.iter().map(|&w| dstab(w)).collect();
+            let ds: Vec<f64> = node.iter().map(|x| (x + 1.0).norm()).collect();
             let dd: Vec<f64> = ds.windows(2).map(|x| sign(x[1] - x[0])).collect();
             let mut wstab = Vec::new();
             for i in 0..dd.len().saturating_sub(1) {
