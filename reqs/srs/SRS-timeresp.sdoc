@@ -1,0 +1,114 @@
+[DOCUMENT]
+TITLE: SRS timeresp: port of python-control control/timeresp.py
+
+[REQUIREMENT]
+UID: SRS-TIMERESP-001
+TITLE: forced_response
+STATEMENT: >>>
+control_rs::timeresp SHALL provide forced_response, a 1:1 port of python-control function ``forced_response(sysdata, timepts=None, inputs=0.0, initial_state=0.0, transpose=False, params=None, interpolate=False, return_states=None, squeeze=None, **kwargs)`` from control/timeresp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Compute the output of a linear system given the input.
+<<<
+COMMENT: >>>
+Ported from: control/timeresp.py, forced_response
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-TIMERESP-002
+TITLE: step_response
+STATEMENT: >>>
+control_rs::timeresp SHALL provide step_response, a 1:1 port of python-control function ``step_response(sysdata, timepts=None, initial_state=0.0, input_indices=None, output_indices=None, timepts_num=None, transpose=False, return_states=False, squeeze=None, params=None, **kwargs)`` from control/timeresp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Compute the step response for a linear system.
+<<<
+COMMENT: >>>
+Ported from: control/timeresp.py, step_response
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-TIMERESP-003
+TITLE: step_info
+STATEMENT: >>>
+control_rs::timeresp SHALL provide step_info, a 1:1 port of python-control function ``step_info(sysdata, timepts=None, timepts_num=None, final_output=None, params=None, SettlingTimeThreshold=0.02, RiseTimeLimits=(0.1, 0.9), **kwargs)`` from control/timeresp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Step response characteristics (rise time, settling time, etc).
+<<<
+COMMENT: >>>
+Ported from: control/timeresp.py, step_info
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-TIMERESP-004
+TITLE: initial_response
+STATEMENT: >>>
+control_rs::timeresp SHALL provide initial_response, a 1:1 port of python-control function ``initial_response(sysdata, timepts=None, initial_state=0, output_indices=None, timepts_num=None, params=None, transpose=False, return_states=False, squeeze=None, **kwargs)`` from control/timeresp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Compute the initial condition response for a linear system.
+<<<
+COMMENT: >>>
+Ported from: control/timeresp.py, initial_response
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-TIMERESP-005
+TITLE: impulse_response
+STATEMENT: >>>
+control_rs::timeresp SHALL provide impulse_response, a 1:1 port of python-control function ``impulse_response(sysdata, timepts=None, input_indices=None, output_indices=None, timepts_num=None, transpose=False, return_states=False, squeeze=None, **kwargs)`` from control/timeresp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Compute the impulse response for a linear system.
+<<<
+COMMENT: >>>
+Ported from: control/timeresp.py, impulse_response
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-TIMERESP-006
+TITLE: TimeResponseData
+STATEMENT: >>>
+control_rs::timeresp SHALL provide struct/trait TimeResponseData, a 1:1 port of python-control class ``TimeResponseData`` from control/timeresp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Input/output system time response data.
+<<<
+COMMENT: >>>
+Ported from: control/timeresp.py, TimeResponseData
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-TIMERESP-007
+TITLE: TimeResponseList
+STATEMENT: >>>
+control_rs::timeresp SHALL provide struct/trait TimeResponseList, a 1:1 port of python-control class ``TimeResponseList`` from control/timeresp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: List of TimeResponseData objects with plotting capability.
+<<<
+COMMENT: >>>
+Ported from: control/timeresp.py, TimeResponseList
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
