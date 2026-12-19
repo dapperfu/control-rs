@@ -1,0 +1,96 @@
+[DOCUMENT]
+TITLE: SRS ctrlplot: port of python-control control/ctrlplot.py
+
+[REQUIREMENT]
+UID: SRS-CTRLPLOT-001
+TITLE: ControlPlot
+STATEMENT: >>>
+control_rs::ctrlplot SHALL provide struct/trait ControlPlot, a 1:1 port of python-control class ``ControlPlot`` from control/ctrlplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Return class for control platting functions.
+<<<
+COMMENT: >>>
+Ported from: control/ctrlplot.py, ControlPlot
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-CTRLPLOT-002
+TITLE: suptitle
+STATEMENT: >>>
+control_rs::ctrlplot SHALL provide suptitle, a 1:1 port of python-control function ``suptitle(title, fig=None, frame='axes', **kwargs)`` from control/ctrlplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Add a centered title to a figure.
+<<<
+COMMENT: >>>
+Ported from: control/ctrlplot.py, suptitle
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-CTRLPLOT-003
+TITLE: get_plot_axes
+STATEMENT: >>>
+control_rs::ctrlplot SHALL provide get_plot_axes, a 1:1 port of python-control function ``get_plot_axes(line_array)`` from control/ctrlplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Get a list of axes from an array of lines.
+<<<
+COMMENT: >>>
+Ported from: control/ctrlplot.py, get_plot_axes
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-CTRLPLOT-004
+TITLE: pole_zero_subplots
+STATEMENT: >>>
+control_rs::ctrlplot SHALL provide pole_zero_subplots, a 1:1 port of python-control function ``pole_zero_subplots(nrows, ncols, grid=None, dt=None, fig=None, scaling=None, rcParams=None)`` from control/ctrlplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Create axes for pole/zero plot.
+<<<
+COMMENT: >>>
+Ported from: control/ctrlplot.py, pole_zero_subplots
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-CTRLPLOT-005
+TITLE: rcParams
+STATEMENT: >>>
+control_rs::ctrlplot SHALL provide rcParams, a 1:1 port of python-control alias ``rcParams`` from control/ctrlplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/ctrlplot.py, rcParams
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-CTRLPLOT-006
+TITLE: reset_rcParams
+STATEMENT: >>>
+control_rs::ctrlplot SHALL provide reset_rcParams, a 1:1 port of python-control function ``reset_rcParams()`` from control/ctrlplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Reset rcParams to default values for control plots.
+<<<
+COMMENT: >>>
+Ported from: control/ctrlplot.py, reset_rcParams
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
