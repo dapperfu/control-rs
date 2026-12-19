@@ -18,6 +18,7 @@ pub mod xferfcn;
 
 // wave-1 modules (each agent adds its own `pub mod` line and re-exports below)
 pub mod bdalg;
+pub mod canonical;
 pub mod sysnorm;
 pub mod flatsys;
 pub mod optimize;
@@ -54,4 +55,7 @@ pub use dtime::{SampleSystemOptions, c2d, sample_system};
 pub use margins::{disk_margins, margin, phase_crossover_frequencies, stability_margins};
 pub use bdalg::{
     Block, append, combine_tf, connect, feedback, negate, parallel, series, split_tf,
+};
+pub use canonical::{
+    bdschur, canonical_form, modal_form, observable_form, reachable_form, similarity_transform,
 };
