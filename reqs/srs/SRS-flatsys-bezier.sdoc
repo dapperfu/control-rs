@@ -1,0 +1,19 @@
+[DOCUMENT]
+TITLE: SRS flatsys/bezier: port of python-control control/flatsys/bezier.py
+
+[REQUIREMENT]
+UID: SRS-FLATSYS-BEZIER-001
+TITLE: BezierFamily
+STATEMENT: >>>
+control_rs::flatsys::bezier SHALL provide struct/trait BezierFamily, a 1:1 port of python-control class ``BezierFamily`` from control/flatsys/bezier.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Bezier curve basis functions.
+<<<
+COMMENT: >>>
+Ported from: control/flatsys/bezier.py, BezierFamily
+Reference (unverified, SSS-PROC-003): M. J. van Nieuwstadt, Trajectory Generation for Nonlinear Control Systems, PhD thesis, California Institute of Technology, 1997
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
