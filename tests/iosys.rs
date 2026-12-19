@@ -776,3 +776,131 @@ fn test_nonuniform_timepts() {
         assert_y(&y_unif, &y_even, 1.5e-6);
     }
 }
+
+fn eqpt_sys() -> nl::NonlinearIOSystem {
+    nl::nlsys(
+        Some(nl::sysfn(|_t, x, u, _p| vec![x[0] / 2.0 + u[0], x[0] - x[1] * x[1] + u[1], x[1] - x[2]])),
+        Some(nl::sysfn(|_t, x, u, _p| vec![x[0], x[1] + u[1]])),
+        Params::new(),
+        &IoOptions { states: Some(3.into()), inputs: Some(2.into()), outputs: Some(2.into()), dt: Some(Timebase::Discrete(1.0)), ..Default::default() },
+    )
+    .unwrap()
+}
+
+/// test_operating_point. The return_outputs/return_result tuple forms are
+/// python return-shape plumbing: `OperatingPoint` always carries states,
+/// inputs, outputs and the solver result.
+#[test]
+fn test_operating_point() {
+    let sys = eqpt_sys();
+    let op = nl::find_operating_point(&sys, &[0.0], Some(&[0.0]), &Default::default()).unwrap();
+    let xs = op.states.clone().unwrap();
+    let us = op.inputs.clone().unwrap();
+    let l1 = nl::linearize(&sys, &xs, &us, 0.0, None, 1e-6, false).unwrap();
+    let l2 = sys.linearize(&xs, &us, 0.0, None).unwrap();
+    assert_ss_close(&l1, &l2, 1e-12);
+    assert!(op.outputs.is_some());
+    assert!(op.result.success);
+}
+
+/// test_iosys_sample
+#[test]
+fn test_iosys_sample() {
+    let c = rss(2, 1, 1, &RssOptions::default()).unwrap();
+    let d = c.sample(0.1, control_rs::statesp::SampleMethod::Zoh, None, None, true).unwrap();
+    assert_eq!(d.dt(), Timebase::Discrete(0.1));
+    let d = control_rs::dtime::sample_system(&System::Ss(c), 0.1, &Default::default()).unwrap();
+    let System::Ss(d) = d else { panic!("sample_system of StateSpace must be StateSpace") };
+    assert_eq!(d.dt(), Timebase::Discrete(0.1));
+}
+
+/// test_update_names: update_names maps onto the set_name/set_inputs/
+/// set_outputs/set_states setters (prefix is the setter's second argument).
+/// The TypeError cases (bad keyword, positional argument) are enforced by
+/// the method signatures.
+#[test]
+fn test_update_names() {
+    let mut sys = rss(2, 2, 2, &RssOptions { io: IoOptions { states: Some(SignalSpec::from(["x1", "x2"])), ..Default::default() }, ..Default::default() }).unwrap();
+    sys.set_name("new").unwrap();
+    sys.set_states(2.into(), "x").unwrap();
+    sys.set_inputs(SignalSpec::from(["u1", "u2"]), "u").unwrap();
+    sys.set_outputs(2.into(), "yy").unwrap();
+    assert_eq!(sys.name(), "new");
+    assert_eq!(sys.input_labels(), ["u1", "u2"]);
+    assert_eq!(sys.output_labels(), ["yy[0]", "yy[1]"]);
+    assert_eq!(sys.state_labels(), ["x[0]", "x[1]"]);
+    assert!(sys.set_inputs(3.into(), "u").is_err());
+    assert!(sys.set_outputs(3.into(), "y").is_err());
+    assert!(sys.set_states(3.into(), "x").is_err());
+    let mut t = control_rs::xferfcn::tf_siso(&[1.0], &[1.0, 2.0, 1.0], &IoOptions::default()).unwrap();
+    assert!(t.set_states(2.into(), "x").is_err());
+}
+
+/// test_signal_indexing (name lookup; python's tuple-of-names keys have no
+/// Rust equivalent, an unknown name gives ControlIndexError-like `Error::Index`)
+#[test]
+fn test_signal_indexing() {
+    use control_rs::timeresp::{StepResponseOptions, initial_response, step_response};
+    let sys = System::Ss(rss(4, 2, 1, &RssOptions { strictly_proper: true, ..Default::default() }).unwrap());
+    let r = initial_response(&sys, None, &StepResponseOptions::default()).unwrap();
+    let y = r.outputs().unwrap();
+    assert_eq!(y.by_name("y[0]").unwrap().shape, y.shape[1..].to_vec());
+    assert_eq!(y.get(&[0, 0]).unwrap(), 0.0);
+    let r = step_response(&sys, None, &StepResponseOptions { squeeze: Some(true), ..Default::default() }).unwrap();
+    let y = r.outputs().unwrap();
+    assert_eq!(y.by_name("y[0]").unwrap().shape, y.shape[1..].to_vec());
+    assert!(matches!(y.by_name("u[0]"), Err(control_rs::Error::Index(_))));
+}
+
+fn relabel() -> IoOptions {
+    IoOptions {
+        inputs: Some("u".into()),
+        outputs: Some("y".into()),
+        states: Some("x".into()),
+        name: Some("new".into()),
+        ..Default::default()
+    }
+}
+
+/// test_relabeling (ss, tf, frd, nlsys, flatsys)
+#[test]
+fn test_relabeling() {
+    let sys = rss(1, 1, 1, &RssOptions { io: IoOptions::named("sys"), ..Default::default() }).unwrap();
+    let no_states = IoOptions { states: None, ..relabel() };
+    let check = |s: &dyn InputOutputSystem| {
+        assert_eq!(s.input_labels(), ["u"]);
+        assert_eq!(s.output_labels(), ["y"]);
+        if s.nstates() > 0 {
+            assert_eq!(s.state_labels(), ["x"]);
+        }
+        assert_eq!(s.name(), "new");
+    };
+    check(&control_rs::statesp::ss_from(&System::Ss(sys.clone()), &relabel()).unwrap());
+    check(&control_rs::xferfcn::tf_from(&System::Ss(sys.clone()), &no_states).unwrap());
+    check(&control_rs::frdata::frd_from(&sys, &[0.1, 1.0, 10.0], false, &no_states).unwrap());
+    check(&nl::nlsys_from_ss(&sys, &relabel()).unwrap());
+    check(&control_rs::flatsys::flatsys_from_ss(&sys, &relabel()).unwrap());
+}
+
+/// test_signal_prefixing (ss, tf, frd, nlsys; flatsys shares nlsys naming)
+#[test]
+fn test_signal_prefixing() {
+    let sys = rss(2, 1, 1, &RssOptions::default()).unwrap();
+    let pre = |s: &mut dyn InputOutputSystem| {
+        s.set_inputs(1.into(), "uu").unwrap();
+        s.set_outputs(1.into(), "yy").unwrap();
+        if s.nstates() > 0 {
+            s.set_states(s.nstates().into(), "xx").unwrap();
+        }
+        assert_eq!(s.input_labels(), ["uu[0]"]);
+        assert_eq!(s.output_labels(), ["yy[0]"]);
+        if s.nstates() > 0 {
+            assert_eq!(s.state_labels(), ["xx[0]", "xx[1]"]);
+        }
+    };
+    pre(&mut sys.clone());
+    pre(&mut ss2tf(&sys, &IoOptions::default()).unwrap());
+    pre(&mut control_rs::frdata::frd_from(&sys, &[0.1, 1.0, 10.0], false, &IoOptions::default()).unwrap());
+    pre(&mut nl::nlsys_from_ss(&sys, &IoOptions::default()).unwrap());
+    pre(&mut control_rs::flatsys::flatsys_from_ss(&sys, &IoOptions::default()).unwrap());
+}
