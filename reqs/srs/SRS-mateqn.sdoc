@@ -1,0 +1,70 @@
+[DOCUMENT]
+TITLE: SRS mateqn: port of python-control control/mateqn.py
+
+[REQUIREMENT]
+UID: SRS-MATEQN-001
+TITLE: lyap
+STATEMENT: >>>
+control_rs::mateqn SHALL provide lyap, a 1:1 port of python-control function ``lyap(A, Q, C=None, E=None, method=None, symmetric_kwargs=None)`` from control/mateqn.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Solves the continuous-time Lyapunov equation.
+<<<
+COMMENT: >>>
+Ported from: control/mateqn.py, lyap
+Reference (unverified, SSS-PROC-003): P. Benner, Contributions to the Numerical Solution of Algebraic Riccati Equations and Related Eigenvalue Problems, PhD thesis, TU Chemnitz-Zwickau, 1997
+Reference (unverified, SSS-PROC-003): T. Penzl, Numerische Loesung grosser Lyapunov-Gleichungen, PhD thesis, TU Chemnitz, 1998
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-MATEQN-002
+TITLE: dlyap
+STATEMENT: >>>
+control_rs::mateqn SHALL provide dlyap, a 1:1 port of python-control function ``dlyap(A, Q, C=None, E=None, method=None, symmetric_kwargs=None)`` from control/mateqn.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Solves the discrete-time Lyapunov equation.
+<<<
+COMMENT: >>>
+Ported from: control/mateqn.py, dlyap
+Reference (unverified, SSS-PROC-003): P. Benner, Contributions to the Numerical Solution of Algebraic Riccati Equations and Related Eigenvalue Problems, PhD thesis, TU Chemnitz-Zwickau, 1997
+Reference (unverified, SSS-PROC-003): T. Penzl, Numerische Loesung grosser Lyapunov-Gleichungen, PhD thesis, TU Chemnitz, 1998
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-MATEQN-003
+TITLE: dare
+STATEMENT: >>>
+control_rs::mateqn SHALL provide dare, a 1:1 port of python-control function ``dare(A, B, Q, R, S=None, E=None, stabilizing=True, method=None, symmetric_kwargs=None, _As='A', _Bs='B', _Qs='Q', _Rs='R', _Ss='S', _Es='E')`` from control/mateqn.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Solves the discrete-time algebraic Riccati equation.
+<<<
+COMMENT: >>>
+Ported from: control/mateqn.py, dare
+Reference (unverified, SSS-PROC-003): P. Benner, Contributions to the Numerical Solution of Algebraic Riccati Equations and Related Eigenvalue Problems, PhD thesis, TU Chemnitz-Zwickau, 1997
+Reference (unverified, SSS-PROC-003): T. Penzl, Numerische Loesung grosser Lyapunov-Gleichungen, PhD thesis, TU Chemnitz, 1998
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-MATEQN-004
+TITLE: care
+STATEMENT: >>>
+control_rs::mateqn SHALL provide care, a 1:1 port of python-control function ``care(A, B, Q, R=None, S=None, E=None, stabilizing=True, method=None, symmetric_kwargs=None, _As='A', _Bs='B', _Qs='Q', _Rs='R', _Ss='S', _Es='E')`` from control/mateqn.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Solves the continuous-time algebraic Riccati equation.
+<<<
+COMMENT: >>>
+Ported from: control/mateqn.py, care
+Reference (unverified, SSS-PROC-003): P. Benner, Contributions to the Numerical Solution of Algebraic Riccati Equations and Related Eigenvalue Problems, PhD thesis, TU Chemnitz-Zwickau, 1997
+Reference (unverified, SSS-PROC-003): T. Penzl, Numerische Loesung grosser Lyapunov-Gleichungen, PhD thesis, TU Chemnitz, 1998
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
