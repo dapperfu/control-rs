@@ -16,8 +16,10 @@ pub mod statesp;
 pub mod xferfcn;
 
 // wave-1 modules (each agent adds its own `pub mod` line and re-exports below)
+pub mod optimize;
 pub mod delay;
 pub mod dtime;
+pub mod ctrlplot;
 pub mod ode;
 
 pub use config::{
