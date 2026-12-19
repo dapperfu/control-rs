@@ -288,10 +288,10 @@ fn test_indices() {
         let mut prm = Params::new();
         prm.insert("correct".into(), 0.0);
         let d = (est.updfcn.as_ref().unwrap())(0.0, &x, &u, &prm);
-        for i in 0..4 {
+        for (i, di) in d.iter().take(4).enumerate() {
             let want: f64 = (0..4).map(|j| sys.a[(i, j)] * x[j]).sum::<f64>()
                 + ctrl.iter().enumerate().map(|(m, &j)| sys.b[(i, j)] * u[2 + m]).sum::<f64>();
-            assert_close(d[i], want, 1e-12, 1e-14, &format!("case {k} xhat'[{i}]"));
+            assert_close(*di, want, 1e-12, 1e-14, &format!("case {k} xhat'[{i}]"));
         }
     }
 }
