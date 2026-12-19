@@ -50,3 +50,6 @@ benches/             criterion benches (TP-001); tools/bench_python.py, tools/be
 - [x] W2 Test-suite port per SSS-TEST-001 with omission list `tests/OMITTED.md`
 - [x] W3 Benchmarks per TP-001, results to docs/bench/results.json, regenerate docs/index.html
 - [ ] W4 Integration: cargo build/test/clippy clean, all SRS UIDs referenced in src
+- [ ] W5a Correctness at large n: zeros regression (n>=256), hankel_singular_values NaN-sort panic (n=256), stability_margins wrong/NaN (n>=64)
+- [ ] W5b Performance at large n: care/dare/lqr/dlqr, ss2tf, frequency_response, step_response, generalized dlyap (all >60 s at n=512 or less)
+- [ ] W6 Rerun TP-001 benchmarks on an otherwise idle machine, regenerate docs/index.html
