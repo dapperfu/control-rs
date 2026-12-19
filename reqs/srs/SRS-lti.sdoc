@@ -1,0 +1,146 @@
+[DOCUMENT]
+TITLE: SRS lti: port of python-control control/lti.py
+
+[REQUIREMENT]
+UID: SRS-LTI-001
+TITLE: poles
+STATEMENT: >>>
+control_rs::lti SHALL provide poles, a 1:1 port of python-control function ``poles(sys)`` from control/lti.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Compute system poles.
+<<<
+COMMENT: >>>
+Ported from: control/lti.py, poles
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-LTI-002
+TITLE: zeros
+STATEMENT: >>>
+control_rs::lti SHALL provide zeros, a 1:1 port of python-control function ``zeros(sys)`` from control/lti.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Compute system zeros.
+<<<
+COMMENT: >>>
+Ported from: control/lti.py, zeros
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-LTI-003
+TITLE: damp
+STATEMENT: >>>
+control_rs::lti SHALL provide damp, a 1:1 port of python-control function ``damp(sys, doprint=True)`` from control/lti.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Compute system's natural frequencies, damping ratios, and poles.
+<<<
+COMMENT: >>>
+Ported from: control/lti.py, damp
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-LTI-004
+TITLE: evalfr
+STATEMENT: >>>
+control_rs::lti SHALL provide evalfr, a 1:1 port of python-control function ``evalfr(sys, x, squeeze=None)`` from control/lti.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Evaluate transfer function of LTI system at complex frequency.
+<<<
+COMMENT: >>>
+Ported from: control/lti.py, evalfr
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-LTI-005
+TITLE: frequency_response
+STATEMENT: >>>
+control_rs::lti SHALL provide frequency_response, a 1:1 port of python-control function ``frequency_response(sysdata, omega=None, omega_limits=None, omega_num=None, Hz=None, squeeze=None)`` from control/lti.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Frequency response of an LTI system.
+<<<
+COMMENT: >>>
+Ported from: control/lti.py, frequency_response
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-LTI-006
+TITLE: freqresp
+STATEMENT: >>>
+control_rs::lti SHALL provide freqresp, a 1:1 port of python-control function ``freqresp(sys, omega)`` from control/lti.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Legacy version of frequency_response.
+<<<
+COMMENT: >>>
+Ported from: control/lti.py, freqresp
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-LTI-007
+TITLE: dcgain
+STATEMENT: >>>
+control_rs::lti SHALL provide dcgain, a 1:1 port of python-control function ``dcgain(sys)`` from control/lti.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Return the zero-frequency (or DC) gain of the given system.
+<<<
+COMMENT: >>>
+Ported from: control/lti.py, dcgain
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-LTI-008
+TITLE: bandwidth
+STATEMENT: >>>
+control_rs::lti SHALL provide bandwidth, a 1:1 port of python-control function ``bandwidth(sys, dbdrop=-3)`` from control/lti.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Find first frequency where gain drops by 3 dB.
+<<<
+COMMENT: >>>
+Ported from: control/lti.py, bandwidth
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-LTI-009
+TITLE: LTI
+STATEMENT: >>>
+control_rs::lti SHALL provide struct/trait LTI, a 1:1 port of python-control class ``LTI`` from control/lti.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Parent class for linear time-invariant system objects.
+<<<
+COMMENT: >>>
+Ported from: control/lti.py, LTI
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
