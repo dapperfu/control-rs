@@ -414,17 +414,19 @@ impl FrequencyResponseData {
     /// SISO division (`__truediv__`).
     pub fn div(&self, other: &FrequencyResponseData) -> Result<Self> {
         let other = convert_to_frd(&System::Frd(other.clone()), &self.omega, 1, 1)?;
-        if !self.issiso() || !other.issiso() {
+        if !other.issiso() {
             return Err(Error::NotImplemented(
                 "FRD.__truediv__ is currently only implemented for SISO systems.".into(),
             ));
         }
-        let r = self.fresp[0][0]
+        // a SISO divisor broadcasts over every channel, as numpy does
+        let d = &other.fresp[0][0];
+        let r = self
+            .fresp
             .iter()
-            .zip(&other.fresp[0][0])
-            .map(|(a, b)| a / b)
+            .map(|row| row.iter().map(|x| x.iter().zip(d).map(|(a, b)| a / b).collect()).collect())
             .collect();
-        self.with_data(vec![vec![r]], self.smooth && other.smooth)
+        self.with_data(r, self.smooth && other.smooth)
     }
 
     /// Divide by a scalar.

@@ -303,3 +303,145 @@ fn test_frequency_response() {
         }
     }
 }
+
+#[test]
+fn test_bdalg() {
+    use control_rs::bdalg::{Block, feedback, negate, parallel, series};
+    let (h1, h2) = (tfs(&[1.0], &[1.0, 2.0, 2.0]), tfs(&[1.0], &[0.1, 1.0]));
+    let f1: System = frd_from(&h1, &logw(), false, &IoOptions::default()).unwrap().into();
+    let f2: System = frd_from(&h2, &logw(), false, &IoOptions::default()).unwrap().into();
+    let (t1, t2): (System, System) = (h1.into(), h2.into());
+    let o = IoOptions::default();
+    let w = chk();
+    let pairs = [
+        (series(&[f1.clone(), f2.clone()], &o).unwrap(), series(&[t1.clone(), t2.clone()], &o).unwrap()),
+        (parallel(&[f1.clone(), f2.clone()], &o).unwrap(), parallel(&[t1.clone(), t2.clone()], &o).unwrap()),
+        (
+            feedback(&Block::Sys(f1.clone()), &Block::Sys(f2), -1.0, &o).unwrap(),
+            feedback(&Block::Sys(t1.clone()), &Block::Sys(t2), -1.0, &o).unwrap(),
+        ),
+        (negate(&f1, &o).unwrap(), negate(&t1, &o).unwrap()),
+    ];
+    for (a, b) in &pairs {
+        assert_resp(a, b, &w, "bdalg");
+    }
+}
+
+#[test]
+fn test_append_mimo() {
+    let n = 7;
+    let w: Vec<f64> = (0..n).map(f64::from).collect();
+    let data = |p: usize, m: usize, s: f64| -> Vec<Vec<Vec<c64>>> {
+        (0..p)
+            .map(|i| (0..m).map(|j| (0..n).map(|k| c64::new(s + i as f64, j as f64 + 0.1 * k as f64)).collect()).collect())
+            .collect()
+    };
+    let (d1, d2, d3) = (data(2, 2, 1.0), data(3, 1, 5.0), data(1, 2, 9.0));
+    let mk = |d: &Vec<Vec<Vec<c64>>>| FrequencyResponseData::new(d.clone(), w.clone(), Default::default()).unwrap();
+    let app = mk(&d1).append(&System::Frd(mk(&d2))).unwrap().append(&System::Frd(mk(&d3))).unwrap();
+    assert_eq!(app.shape(), (6, 5));
+    let z = vec![c64::new(0.0, 0.0); n as usize];
+    for i in 0..6 {
+        for j in 0..5 {
+            let e = match (i, j) {
+                (0..=1, 0..=1) => &d1[i][j],
+                (2..=4, 2) => &d2[i - 2][0],
+                (5, 3..=4) => &d3[0][j - 3],
+                _ => &z,
+            };
+            assert_eq!(&app.fresp[i][j], e, "({i},{j})");
+        }
+    }
+}
+
+#[test]
+fn test_auto() {
+    let w = logw();
+    let f1 = control_rs::frdata::gain_to_frd(1.0, &w, 1, 1).unwrap();
+    assert!(f1.fresp[0][0].iter().all(|x| *x == c64::new(1.0, 0.0)));
+    let g = StateSpace::static_gain(control_rs::linalg::mat(&[&[1.0, 0.0], &[0.1, -1.0]]).unwrap(), None).unwrap();
+    let f2 = control_rs::frdata::convert_to_frd(&g.into(), &w, 2, 2).unwrap();
+    assert_eq!(f2.fresp[1][0][3], c64::new(0.1, 0.0));
+    assert_eq!(f2.fresp[1][1][0], c64::new(-1.0, 0.0));
+}
+
+#[test]
+fn test_mimo_smooth() {
+    use control_rs::linalg::mat;
+    let s = StateSpace::new(
+        mat(&[&[-0.5, 0.0], &[0.0, -1.0]]).unwrap(),
+        mat(&[&[1.0, 0.0], &[0.0, 1.0]]).unwrap(),
+        mat(&[&[1.0, 0.0], &[0.0, 1.0], &[1.0, 1.0]]).unwrap(),
+        mat(&[&[0.0, 0.0], &[0.0, 0.0], &[0.0, 0.0]]).unwrap(),
+    )
+    .unwrap();
+    let k = StateSpace::static_gain(mat(&[&[1.0, 0.0, 0.0], &[0.0, 1.0, 0.0]]).unwrap(), None).unwrap();
+    let s2 = k.mul(&s).unwrap();
+    let f1 = frd_from(&s, &logw(), true, &IoOptions::default()).unwrap();
+    let f2 = frd_from(&s2, &logw(), true, &IoOptions::default()).unwrap();
+    assert_resp(&f1.mul(&f2).unwrap(), &s.mul(&s2).unwrap(), &chk(), "mimo smooth");
+}
+
+#[test]
+fn test_against_octave() {
+    use control_rs::linalg::{eye, mat};
+    let s = StateSpace::new(
+        mat(&[&[-2.0, 0.0, 0.0], &[0.0, -1.0, 1.0], &[0.0, 0.0, -3.0]]).unwrap(),
+        mat(&[&[1.0, 0.0], &[0.0, 0.0], &[0.0, 1.0]]).unwrap(),
+        eye(3),
+        mat(&[&[0.0, 0.0], &[0.0, 0.0], &[0.0, 0.0]]).unwrap(),
+    )
+    .unwrap();
+    let mut w = logw();
+    w.push(1.0);
+    w.sort_by(f64::total_cmp);
+    let f = frd_from(&s, &w, false, &IoOptions::default()).unwrap();
+    let r = f.eval(&[1.0]).unwrap().remove(0);
+    let z = c64::new(0.0, 0.0);
+    let e = [[c64::new(0.4, -0.2), z], [z, c64::new(0.1, -0.2)], [z, c64::new(0.3, -0.1)]];
+    for i in 0..3 {
+        for j in 0..2 {
+            assert!((r[(i, j)] - e[i][j]).norm() < 1e-12, "({i},{j})");
+        }
+    }
+}
+
+#[test]
+fn test_operator_conversion() {
+    let w = control_rs::linalg::logspace(-1.0, 1.0, 10);
+    let f = frd_from(&tfs(&[1.0], &[1.0, 2.0, 1.0]), &w, false, &IoOptions::default()).unwrap();
+    let two = FrequencyResponseData::siso(vec![c64::new(2.0, 0.0); 10], w.clone()).unwrap();
+    assert_frd(&f.add_scalar(2.0).unwrap(), &f.add(&two).unwrap(), 1e-12, "add");
+    assert_frd(&f.add_scalar(-2.0).unwrap(), &f.sub(&two).unwrap(), 1e-12, "sub");
+    assert_frd(&f.mul_scalar(2.0).unwrap(), &f.mul(&two).unwrap(), 1e-12, "mul");
+    assert_frd(&f.div_scalar(2.0).unwrap(), &f.div(&two).unwrap(), 1e-12, "div");
+    let fb = f.feedback(&System::Frd(two.clone()), -1.0).unwrap();
+    let one = FrequencyResponseData::siso(vec![c64::new(1.0, 0.0); 10], w.clone()).unwrap();
+    let e = f.div(&one.add(&f.mul(&two).unwrap()).unwrap()).unwrap();
+    assert_frd(&fb, &e, 1e-12, "feedback");
+}
+
+#[test]
+fn test_mul_mimo_siso() {
+    let w = control_rs::linalg::logspace(-1.0, 1.0, 10);
+    let mimo = TransferFunction::new(
+        vec![vec![vec![2.0], vec![1.0]], vec![vec![-1.0], vec![4.0]]],
+        vec![vec![vec![10.0, 1.0], vec![20.0, 1.0]], vec![vec![20.0, 1.0], vec![30.0, 1.0]]],
+    )
+    .unwrap();
+    let siso = tfs(&[2.0], &[1.0, 0.0]);
+    let expected = TransferFunction::new(
+        vec![vec![vec![4.0], vec![2.0]], vec![vec![-2.0], vec![8.0]]],
+        vec![vec![vec![10.0, 1.0, 0.0], vec![20.0, 1.0, 0.0]], vec![vec![20.0, 1.0, 0.0], vec![30.0, 1.0, 0.0]]],
+    )
+    .unwrap();
+    let ef = frd_from(&expected, &w, false, &IoOptions::default()).unwrap();
+    let fm = frd_from(&mimo, &w, false, &IoOptions::default()).unwrap();
+    let fs = frd_from(&siso, &w, false, &IoOptions::default()).unwrap();
+    assert_frd(&fs.mul_sys(&mimo.clone().into()).unwrap(), &ef, 1e-12, "siso*mimo");
+    assert_frd(&fm.mul_sys(&siso.into()).unwrap(), &ef, 1e-12, "mimo*siso");
+    // test_truediv_mimo_siso: MIMO FRD / SISO FRD
+    let q = fm.div(&fs).unwrap();
+    let e = fm.mul(&FrequencyResponseData::siso(fs.fresp[0][0].iter().map(|x| 1.0 / x).collect(), w).unwrap()).unwrap();
+    assert_frd(&q, &e, 1e-12, "mimo/siso");
+}
