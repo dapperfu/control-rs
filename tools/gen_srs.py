@@ -84,19 +84,19 @@ def sdoc(mod, relpath, symbols):
         kind, sig, first = describe(node)
         target = name if kind != "class" else f"struct/trait {name}"
         stmt = (f"control_rs::{mod.replace('/', '::')} SHALL provide {target}, a 1:1 port of "
-                f"python-control {kind} {name}{sig} from {relpath}, with the same "
+                f"python-control {kind} ``{name}{sig}`` from {relpath}, with the same "
                 f"semantics, defaults and errors (SSS-PORT-002..004) and results "
                 f"agreeing per SSS-NUM-001.")
         if first:
-            stmt += f"\n\nPython summary: {first}"
+            stmt += f"\n\nPython summary: {first.replace('*', '\\*')}"
         comment = "\n".join(
             [f"Ported from: {relpath}, {name}"]
             + [f"Reference (unverified, SSS-PROC-003): {r}" for r in refs])
         out.append(
             f"[REQUIREMENT]\nUID: SRS-{uid_mod}-{i:03d}\n"
-            f"RELATIONS:\n- TYPE: Parent\n  VALUE: SSS-PORT-001\n"
             f"TITLE: {name}\nSTATEMENT: >>>\n{block(stmt)}\n<<<\n"
-            f"COMMENT: >>>\n{block(comment)}\n<<<\n")
+            f"COMMENT: >>>\n{block(comment)}\n<<<\n"
+            f"RELATIONS:\n- TYPE: Parent\n  VALUE: SSS-PORT-001\n")
     return "\n".join(out)
 
 
