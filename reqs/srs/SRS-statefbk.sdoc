@@ -1,0 +1,170 @@
+[DOCUMENT]
+TITLE: SRS statefbk: port of python-control control/statefbk.py
+
+[REQUIREMENT]
+UID: SRS-STATEFBK-001
+TITLE: ctrb
+STATEMENT: >>>
+control_rs::statefbk SHALL provide ctrb, a 1:1 port of python-control function ``ctrb(A, B, t=None)`` from control/statefbk.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Controllability matrix.
+<<<
+COMMENT: >>>
+Ported from: control/statefbk.py, ctrb
+Reference (unverified, SSS-PROC-003): P. Benner, Contributions to the Numerical Solution of Algebraic Riccati Equations and Related Eigenvalue Problems, PhD thesis, TU Chemnitz-Zwickau, 1997
+Reference (unverified, SSS-PROC-003): Paper: J. Kautsky, N. K. Nichols, P. Van Dooren, Robust pole assignment in linear state feedback, Int. J. Control 41(5), 1985
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STATEFBK-002
+TITLE: obsv
+STATEMENT: >>>
+control_rs::statefbk SHALL provide obsv, a 1:1 port of python-control function ``obsv(A, C, t=None)`` from control/statefbk.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Observability matrix.
+<<<
+COMMENT: >>>
+Ported from: control/statefbk.py, obsv
+Reference (unverified, SSS-PROC-003): P. Benner, Contributions to the Numerical Solution of Algebraic Riccati Equations and Related Eigenvalue Problems, PhD thesis, TU Chemnitz-Zwickau, 1997
+Reference (unverified, SSS-PROC-003): Paper: J. Kautsky, N. K. Nichols, P. Van Dooren, Robust pole assignment in linear state feedback, Int. J. Control 41(5), 1985
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STATEFBK-003
+TITLE: gram
+STATEMENT: >>>
+control_rs::statefbk SHALL provide gram, a 1:1 port of python-control function ``gram(sys, type)`` from control/statefbk.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Gramian (controllability or observability).
+<<<
+COMMENT: >>>
+Ported from: control/statefbk.py, gram
+Reference (unverified, SSS-PROC-003): P. Benner, Contributions to the Numerical Solution of Algebraic Riccati Equations and Related Eigenvalue Problems, PhD thesis, TU Chemnitz-Zwickau, 1997
+Reference (unverified, SSS-PROC-003): Paper: J. Kautsky, N. K. Nichols, P. Van Dooren, Robust pole assignment in linear state feedback, Int. J. Control 41(5), 1985
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STATEFBK-004
+TITLE: place
+STATEMENT: >>>
+control_rs::statefbk SHALL provide place, a 1:1 port of python-control function ``place(A, B, p)`` from control/statefbk.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Place closed loop eigenvalues.
+<<<
+COMMENT: >>>
+Ported from: control/statefbk.py, place
+Reference (unverified, SSS-PROC-003): P. Benner, Contributions to the Numerical Solution of Algebraic Riccati Equations and Related Eigenvalue Problems, PhD thesis, TU Chemnitz-Zwickau, 1997
+Reference (unverified, SSS-PROC-003): Paper: J. Kautsky, N. K. Nichols, P. Van Dooren, Robust pole assignment in linear state feedback, Int. J. Control 41(5), 1985
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STATEFBK-005
+TITLE: place_varga
+STATEMENT: >>>
+control_rs::statefbk SHALL provide place_varga, a 1:1 port of python-control function ``place_varga(A, B, p, dtime=False, alpha=None)`` from control/statefbk.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Place closed loop eigenvalues using Varga method.
+<<<
+COMMENT: >>>
+Ported from: control/statefbk.py, place_varga
+Reference (unverified, SSS-PROC-003): P. Benner, Contributions to the Numerical Solution of Algebraic Riccati Equations and Related Eigenvalue Problems, PhD thesis, TU Chemnitz-Zwickau, 1997
+Reference (unverified, SSS-PROC-003): Paper: J. Kautsky, N. K. Nichols, P. Van Dooren, Robust pole assignment in linear state feedback, Int. J. Control 41(5), 1985
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STATEFBK-006
+TITLE: lqr
+STATEMENT: >>>
+control_rs::statefbk SHALL provide lqr, a 1:1 port of python-control function ``lqr(*args, **kwargs)`` from control/statefbk.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: lqr(A, B, Q, R[, N])
+<<<
+COMMENT: >>>
+Ported from: control/statefbk.py, lqr
+Reference (unverified, SSS-PROC-003): P. Benner, Contributions to the Numerical Solution of Algebraic Riccati Equations and Related Eigenvalue Problems, PhD thesis, TU Chemnitz-Zwickau, 1997
+Reference (unverified, SSS-PROC-003): Paper: J. Kautsky, N. K. Nichols, P. Van Dooren, Robust pole assignment in linear state feedback, Int. J. Control 41(5), 1985
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STATEFBK-007
+TITLE: dlqr
+STATEMENT: >>>
+control_rs::statefbk SHALL provide dlqr, a 1:1 port of python-control function ``dlqr(*args, **kwargs)`` from control/statefbk.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: dlqr(A, B, Q, R[, N])
+<<<
+COMMENT: >>>
+Ported from: control/statefbk.py, dlqr
+Reference (unverified, SSS-PROC-003): P. Benner, Contributions to the Numerical Solution of Algebraic Riccati Equations and Related Eigenvalue Problems, PhD thesis, TU Chemnitz-Zwickau, 1997
+Reference (unverified, SSS-PROC-003): Paper: J. Kautsky, N. K. Nichols, P. Van Dooren, Robust pole assignment in linear state feedback, Int. J. Control 41(5), 1985
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STATEFBK-008
+TITLE: acker
+STATEMENT: >>>
+control_rs::statefbk SHALL provide acker, a 1:1 port of python-control alias ``acker`` from control/statefbk.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/statefbk.py, acker
+Reference (unverified, SSS-PROC-003): P. Benner, Contributions to the Numerical Solution of Algebraic Riccati Equations and Related Eigenvalue Problems, PhD thesis, TU Chemnitz-Zwickau, 1997
+Reference (unverified, SSS-PROC-003): Paper: J. Kautsky, N. K. Nichols, P. Van Dooren, Robust pole assignment in linear state feedback, Int. J. Control 41(5), 1985
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STATEFBK-009
+TITLE: place_acker
+STATEMENT: >>>
+control_rs::statefbk SHALL provide place_acker, a 1:1 port of python-control function ``place_acker(A, B, poles)`` from control/statefbk.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Pole placement using Ackermann method.
+<<<
+COMMENT: >>>
+Ported from: control/statefbk.py, place_acker
+Reference (unverified, SSS-PROC-003): P. Benner, Contributions to the Numerical Solution of Algebraic Riccati Equations and Related Eigenvalue Problems, PhD thesis, TU Chemnitz-Zwickau, 1997
+Reference (unverified, SSS-PROC-003): Paper: J. Kautsky, N. K. Nichols, P. Van Dooren, Robust pole assignment in linear state feedback, Int. J. Control 41(5), 1985
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STATEFBK-010
+TITLE: create_statefbk_iosystem
+STATEMENT: >>>
+control_rs::statefbk SHALL provide create_statefbk_iosystem, a 1:1 port of python-control function ``create_statefbk_iosystem(sys, gain, feedfwd_gain=None, integral_action=None, estimator=None, controller_type=None, xd_labels=None, ud_labels=None, ref_labels=None, feedfwd_pattern='trajgen', gainsched_indices=None, gainsched_method='linear', control_indices=None, state_indices=None, name=None, inputs=None, outputs=None, states=None, params=None, **kwargs)`` from control/statefbk.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Create an I/O system using a (full) state feedback controller.
+<<<
+COMMENT: >>>
+Ported from: control/statefbk.py, create_statefbk_iosystem
+Reference (unverified, SSS-PROC-003): P. Benner, Contributions to the Numerical Solution of Algebraic Riccati Equations and Related Eigenvalue Problems, PhD thesis, TU Chemnitz-Zwickau, 1997
+Reference (unverified, SSS-PROC-003): Paper: J. Kautsky, N. K. Nichols, P. Van Dooren, Robust pole assignment in linear state feedback, Int. J. Control 41(5), 1985
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
