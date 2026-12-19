@@ -304,3 +304,51 @@ fn test_si_prefix() {
     assert_eq!(gen_prefix(-2).unwrap(), "$\\mu$");
     assert!(gen_prefix(9).is_err());
 }
+
+#[test]
+fn test_mixed_systypes() {
+    // (0.02 s^3 - 0.1 s) / (s^4 + s^3 + s^2 + 0.25 s + 0.04)
+    let t = tf(&[0.02, 0.0, -0.1, 0.0], &[1.0, 1.0, 1.0, 0.25, 0.04]);
+    let s = control_rs::tf2ss(&t.mul_scalar(2.0).unwrap(), &IoOptions::named("ss")).unwrap();
+    let f1 = control_rs::frd_from(&t.mul_scalar(0.5).unwrap(), &control_rs::linalg::logspace(-1.0, 1.0, 15), false, &IoOptions::named("frd1")).unwrap();
+    let f2 = control_rs::frd_from(&t.mul_scalar(0.25).unwrap(), &control_rs::linalg::logspace(-3.0, 2.0, 20), false, &IoOptions::named("frd2")).unwrap();
+    let list: Vec<System> = vec![t.into(), s.into(), f1.into(), f2.into()];
+    let o = BodePlotOptions { plot_phase: Some(false), ..Default::default() };
+    let cplt = bode_plot(&list, &o).unwrap();
+    assert_eq!(cplt.figure.shape(), (1, 1));
+    // FRD systems keep their own frequency grids
+    let d = bode_data(&list, &Default::default()).unwrap();
+    assert_eq!(d[2].omega.len(), 15);
+    assert_eq!(d[3].omega.len(), 20);
+}
+
+#[test]
+fn test_freqplot_errors() {
+    // python raises only for precomputed response data
+    let sys: System = control_rs::rss(2, 1, 1, &Default::default()).unwrap().into();
+    let resp: Vec<System> = singular_values_response(&[sys], &Default::default()).unwrap().0.into_iter().map(System::Frd).collect();
+    let o = BodePlotOptions { omega_limits: Some((1e2, 1e-2)), ..Default::default() };
+    assert!(matches!(bode_plot(&resp, &o), Err(Error::Value(_))));
+    let o = SingularValuesOptions { omega_limits: Some((1e2, 1e-2)), ..Default::default() };
+    assert!(matches!(singular_values_plot(&resp, &o), Err(Error::Value(_))));
+}
+
+#[test]
+fn test_display_margins() {
+    let sys = [
+        tf(&[10.0], &[1.0, 1.0, 1.0, 1.0]),
+        tf(&[20.0], &[2.0, 2.0, 2.0, 1.0]),
+        tf(&[30.0], &[2.0, 3.0, 3.0, 1.0]),
+    ];
+    for nsys in 1..=3 {
+        let data: Vec<System> = sys[..nsys].iter().cloned().map(System::from).collect();
+        let cplt = bode_plot(&data, &BodePlotOptions { display_margins: DisplayMargins::Title, ..Default::default() }).unwrap();
+        assert_eq!(cplt.figure.axes[0][0].title.split('\n').count(), nsys);
+        let r = bode_plot(&data, &BodePlotOptions { display_margins: DisplayMargins::Overlay, ..Default::default() });
+        if nsys == 1 {
+            assert_eq!(r.unwrap().figure.axes[0][0].title, "");
+        } else {
+            assert!(matches!(r, Err(Error::NotImplemented(_))));
+        }
+    }
+}
