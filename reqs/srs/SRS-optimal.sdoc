@@ -1,0 +1,274 @@
+[DOCUMENT]
+TITLE: SRS optimal: port of python-control control/optimal.py
+
+[REQUIREMENT]
+UID: SRS-OPTIMAL-001
+TITLE: OptimalControlProblem
+STATEMENT: >>>
+control_rs::optimal SHALL provide struct/trait OptimalControlProblem, a 1:1 port of python-control class ``OptimalControlProblem`` from control/optimal.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Description of a finite horizon, optimal control problem.
+<<<
+COMMENT: >>>
+Ported from: control/optimal.py, OptimalControlProblem
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+Reference (unverified, SSS-PROC-003): M. Diehl, Real-Time Optimization for Large Scale Nonlinear Processes, PhD thesis, University of Heidelberg, 2001
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-OPTIMAL-002
+TITLE: OptimalControlResult
+STATEMENT: >>>
+control_rs::optimal SHALL provide struct/trait OptimalControlResult, a 1:1 port of python-control class ``OptimalControlResult`` from control/optimal.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Result from solving an optimal control problem.
+<<<
+COMMENT: >>>
+Ported from: control/optimal.py, OptimalControlResult
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+Reference (unverified, SSS-PROC-003): M. Diehl, Real-Time Optimization for Large Scale Nonlinear Processes, PhD thesis, University of Heidelberg, 2001
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-OPTIMAL-003
+TITLE: solve_optimal_trajectory
+STATEMENT: >>>
+control_rs::optimal SHALL provide solve_optimal_trajectory, a 1:1 port of python-control function ``solve_optimal_trajectory(sys, timepts, initial_state=None, integral_cost=None, trajectory_constraints=None, terminal_cost=None, terminal_constraints=None, initial_guess=None, basis=None, squeeze=None, transpose=None, return_states=True, print_summary=True, log=False, **kwargs)`` from control/optimal.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Compute the solution to an optimal control problem.
+<<<
+COMMENT: >>>
+Ported from: control/optimal.py, solve_optimal_trajectory
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+Reference (unverified, SSS-PROC-003): M. Diehl, Real-Time Optimization for Large Scale Nonlinear Processes, PhD thesis, University of Heidelberg, 2001
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-OPTIMAL-004
+TITLE: create_mpc_iosystem
+STATEMENT: >>>
+control_rs::optimal SHALL provide create_mpc_iosystem, a 1:1 port of python-control function ``create_mpc_iosystem(sys, timepts, integral_cost=None, trajectory_constraints=None, terminal_cost=None, terminal_constraints=None, log=False, **kwargs)`` from control/optimal.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Create a model predictive I/O control system.
+<<<
+COMMENT: >>>
+Ported from: control/optimal.py, create_mpc_iosystem
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+Reference (unverified, SSS-PROC-003): M. Diehl, Real-Time Optimization for Large Scale Nonlinear Processes, PhD thesis, University of Heidelberg, 2001
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-OPTIMAL-005
+TITLE: OptimalEstimationProblem
+STATEMENT: >>>
+control_rs::optimal SHALL provide struct/trait OptimalEstimationProblem, a 1:1 port of python-control class ``OptimalEstimationProblem`` from control/optimal.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Description of a finite horizon, optimal estimation problem.
+<<<
+COMMENT: >>>
+Ported from: control/optimal.py, OptimalEstimationProblem
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+Reference (unverified, SSS-PROC-003): M. Diehl, Real-Time Optimization for Large Scale Nonlinear Processes, PhD thesis, University of Heidelberg, 2001
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-OPTIMAL-006
+TITLE: OptimalEstimationResult
+STATEMENT: >>>
+control_rs::optimal SHALL provide struct/trait OptimalEstimationResult, a 1:1 port of python-control class ``OptimalEstimationResult`` from control/optimal.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Result from solving an optimal estimation problem.
+<<<
+COMMENT: >>>
+Ported from: control/optimal.py, OptimalEstimationResult
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+Reference (unverified, SSS-PROC-003): M. Diehl, Real-Time Optimization for Large Scale Nonlinear Processes, PhD thesis, University of Heidelberg, 2001
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-OPTIMAL-007
+TITLE: solve_optimal_estimate
+STATEMENT: >>>
+control_rs::optimal SHALL provide solve_optimal_estimate, a 1:1 port of python-control function ``solve_optimal_estimate(sys, timepts, outputs=None, inputs=None, integral_cost=None, initial_state=None, trajectory_constraints=None, initial_guess=None, squeeze=None, print_summary=True, **kwargs)`` from control/optimal.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Compute the solution to a finite horizon estimation problem.
+<<<
+COMMENT: >>>
+Ported from: control/optimal.py, solve_optimal_estimate
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+Reference (unverified, SSS-PROC-003): M. Diehl, Real-Time Optimization for Large Scale Nonlinear Processes, PhD thesis, University of Heidelberg, 2001
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-OPTIMAL-008
+TITLE: quadratic_cost
+STATEMENT: >>>
+control_rs::optimal SHALL provide quadratic_cost, a 1:1 port of python-control function ``quadratic_cost(sys, Q, R, x0=0, u0=0)`` from control/optimal.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Create quadratic cost function.
+<<<
+COMMENT: >>>
+Ported from: control/optimal.py, quadratic_cost
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+Reference (unverified, SSS-PROC-003): M. Diehl, Real-Time Optimization for Large Scale Nonlinear Processes, PhD thesis, University of Heidelberg, 2001
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-OPTIMAL-009
+TITLE: gaussian_likelihood_cost
+STATEMENT: >>>
+control_rs::optimal SHALL provide gaussian_likelihood_cost, a 1:1 port of python-control function ``gaussian_likelihood_cost(sys, Rv, Rw=None)`` from control/optimal.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Create cost function for Gaussian likelihoods.
+<<<
+COMMENT: >>>
+Ported from: control/optimal.py, gaussian_likelihood_cost
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+Reference (unverified, SSS-PROC-003): M. Diehl, Real-Time Optimization for Large Scale Nonlinear Processes, PhD thesis, University of Heidelberg, 2001
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-OPTIMAL-010
+TITLE: state_poly_constraint
+STATEMENT: >>>
+control_rs::optimal SHALL provide state_poly_constraint, a 1:1 port of python-control function ``state_poly_constraint(sys, A, b)`` from control/optimal.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Create state constraint from polytope.
+<<<
+COMMENT: >>>
+Ported from: control/optimal.py, state_poly_constraint
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+Reference (unverified, SSS-PROC-003): M. Diehl, Real-Time Optimization for Large Scale Nonlinear Processes, PhD thesis, University of Heidelberg, 2001
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-OPTIMAL-011
+TITLE: state_range_constraint
+STATEMENT: >>>
+control_rs::optimal SHALL provide state_range_constraint, a 1:1 port of python-control function ``state_range_constraint(sys, lb, ub)`` from control/optimal.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Create state constraint from range.
+<<<
+COMMENT: >>>
+Ported from: control/optimal.py, state_range_constraint
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+Reference (unverified, SSS-PROC-003): M. Diehl, Real-Time Optimization for Large Scale Nonlinear Processes, PhD thesis, University of Heidelberg, 2001
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-OPTIMAL-012
+TITLE: input_poly_constraint
+STATEMENT: >>>
+control_rs::optimal SHALL provide input_poly_constraint, a 1:1 port of python-control function ``input_poly_constraint(sys, A, b)`` from control/optimal.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Create input constraint from polytope.
+<<<
+COMMENT: >>>
+Ported from: control/optimal.py, input_poly_constraint
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+Reference (unverified, SSS-PROC-003): M. Diehl, Real-Time Optimization for Large Scale Nonlinear Processes, PhD thesis, University of Heidelberg, 2001
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-OPTIMAL-013
+TITLE: input_range_constraint
+STATEMENT: >>>
+control_rs::optimal SHALL provide input_range_constraint, a 1:1 port of python-control function ``input_range_constraint(sys, lb, ub)`` from control/optimal.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Create input constraint from polytope.
+<<<
+COMMENT: >>>
+Ported from: control/optimal.py, input_range_constraint
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+Reference (unverified, SSS-PROC-003): M. Diehl, Real-Time Optimization for Large Scale Nonlinear Processes, PhD thesis, University of Heidelberg, 2001
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-OPTIMAL-014
+TITLE: output_poly_constraint
+STATEMENT: >>>
+control_rs::optimal SHALL provide output_poly_constraint, a 1:1 port of python-control function ``output_poly_constraint(sys, A, b)`` from control/optimal.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Create output constraint from polytope.
+<<<
+COMMENT: >>>
+Ported from: control/optimal.py, output_poly_constraint
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+Reference (unverified, SSS-PROC-003): M. Diehl, Real-Time Optimization for Large Scale Nonlinear Processes, PhD thesis, University of Heidelberg, 2001
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-OPTIMAL-015
+TITLE: output_range_constraint
+STATEMENT: >>>
+control_rs::optimal SHALL provide output_range_constraint, a 1:1 port of python-control function ``output_range_constraint(sys, lb, ub)`` from control/optimal.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Create output constraint from range.
+<<<
+COMMENT: >>>
+Ported from: control/optimal.py, output_range_constraint
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+Reference (unverified, SSS-PROC-003): M. Diehl, Real-Time Optimization for Large Scale Nonlinear Processes, PhD thesis, University of Heidelberg, 2001
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-OPTIMAL-016
+TITLE: disturbance_range_constraint
+STATEMENT: >>>
+control_rs::optimal SHALL provide disturbance_range_constraint, a 1:1 port of python-control function ``disturbance_range_constraint(sys, lb, ub)`` from control/optimal.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Create constraint for bounded disturbances.
+<<<
+COMMENT: >>>
+Ported from: control/optimal.py, disturbance_range_constraint
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+Reference (unverified, SSS-PROC-003): M. Diehl, Real-Time Optimization for Large Scale Nonlinear Processes, PhD thesis, University of Heidelberg, 2001
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
