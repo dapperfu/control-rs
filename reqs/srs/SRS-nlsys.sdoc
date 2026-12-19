@@ -1,0 +1,160 @@
+[DOCUMENT]
+TITLE: SRS nlsys: port of python-control control/nlsys.py
+
+[REQUIREMENT]
+UID: SRS-NLSYS-001
+TITLE: NonlinearIOSystem
+STATEMENT: >>>
+control_rs::nlsys SHALL provide struct/trait NonlinearIOSystem, a 1:1 port of python-control class ``NonlinearIOSystem`` from control/nlsys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Nonlinear input/output system model.
+<<<
+COMMENT: >>>
+Ported from: control/nlsys.py, NonlinearIOSystem
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-NLSYS-002
+TITLE: InterconnectedSystem
+STATEMENT: >>>
+control_rs::nlsys SHALL provide struct/trait InterconnectedSystem, a 1:1 port of python-control class ``InterconnectedSystem`` from control/nlsys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Interconnection of a set of input/output systems.
+<<<
+COMMENT: >>>
+Ported from: control/nlsys.py, InterconnectedSystem
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-NLSYS-003
+TITLE: nlsys
+STATEMENT: >>>
+control_rs::nlsys SHALL provide nlsys, a 1:1 port of python-control function ``nlsys(updfcn, outfcn=None, **kwargs)`` from control/nlsys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Create a nonlinear input/output system.
+<<<
+COMMENT: >>>
+Ported from: control/nlsys.py, nlsys
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-NLSYS-004
+TITLE: input_output_response
+STATEMENT: >>>
+control_rs::nlsys SHALL provide input_output_response, a 1:1 port of python-control function ``input_output_response(sys, timepts=None, inputs=0.0, initial_state=0.0, params=None, ignore_errors=False, transpose=False, return_states=False, squeeze=None, solve_ivp_kwargs=None, evaluation_times='T', **kwargs)`` from control/nlsys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Compute the output response of a system to a given input.
+<<<
+COMMENT: >>>
+Ported from: control/nlsys.py, input_output_response
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-NLSYS-005
+TITLE: find_eqpt
+STATEMENT: >>>
+control_rs::nlsys SHALL provide find_eqpt, a 1:1 port of python-control alias ``find_eqpt`` from control/nlsys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/nlsys.py, find_eqpt
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-NLSYS-006
+TITLE: linearize
+STATEMENT: >>>
+control_rs::nlsys SHALL provide linearize, a 1:1 port of python-control function ``linearize(sys, xeq, ueq=None, t=0, params=None, **kw)`` from control/nlsys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Linearize an input/output system at a given state and input.
+<<<
+COMMENT: >>>
+Ported from: control/nlsys.py, linearize
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-NLSYS-007
+TITLE: interconnect
+STATEMENT: >>>
+control_rs::nlsys SHALL provide interconnect, a 1:1 port of python-control function ``interconnect(syslist, connections=None, inplist=None, outlist=None, params=None, check_unused=True, add_unused=False, ignore_inputs=None, ignore_outputs=None, warn_duplicate=None, debug=False, **kwargs)`` from control/nlsys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Interconnect a set of input/output systems.
+<<<
+COMMENT: >>>
+Ported from: control/nlsys.py, interconnect
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-NLSYS-008
+TITLE: connection_table
+STATEMENT: >>>
+control_rs::nlsys SHALL provide connection_table, a 1:1 port of python-control function ``connection_table(sys, show_names=False, column_width=32)`` from control/nlsys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Print table of connections inside interconnected system.
+<<<
+COMMENT: >>>
+Ported from: control/nlsys.py, connection_table
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-NLSYS-009
+TITLE: OperatingPoint
+STATEMENT: >>>
+control_rs::nlsys SHALL provide struct/trait OperatingPoint, a 1:1 port of python-control class ``OperatingPoint`` from control/nlsys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Operating point of nonlinear I/O system.
+<<<
+COMMENT: >>>
+Ported from: control/nlsys.py, OperatingPoint
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-NLSYS-010
+TITLE: find_operating_point
+STATEMENT: >>>
+control_rs::nlsys SHALL provide find_operating_point, a 1:1 port of python-control function ``find_operating_point(sys, initial_state=0.0, inputs=None, outputs=None, t=0, params=None, input_indices=None, output_indices=None, state_indices=None, deriv_indices=None, derivs=None, root_method=None, root_kwargs=None, return_outputs=None, return_result=None, **kwargs)`` from control/nlsys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Find an operating point for an input/output system.
+<<<
+COMMENT: >>>
+Ported from: control/nlsys.py, find_operating_point
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
