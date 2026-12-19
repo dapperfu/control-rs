@@ -1,6 +1,8 @@
 //! Port of python-control/control/tests/xferfcn_test.py plus fixture parity
 //! (tests/fixtures/xferfcn.json).
 //! Requirements: SRS-XFERFCN-001..005.
+// Reference values are copied verbatim from the python tests.
+#![allow(clippy::approx_constant, clippy::excessive_precision, clippy::needless_range_loop)]
 
 mod common;
 
