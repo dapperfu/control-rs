@@ -695,7 +695,7 @@ pub fn frd(
     opts: &IoOptions,
 ) -> Result<FrequencyResponseData> {
     let mut f =
-        FrequencyResponseData::new(response, omega, opts.dt.unwrap_or(Timebase::Unspecified))?;
+        FrequencyResponseData::new(response, omega, opts.dt.unwrap_or(Timebase::Continuous))?;
     f.set_smooth(smooth)?;
     IoOptions {
         dt: None,

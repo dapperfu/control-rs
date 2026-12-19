@@ -171,13 +171,11 @@ fn test_default() {
         assert_eq!(t.dt(), want, "tf");
         let z = zpk(&[c64(-1.)], &[c64(-2.), c64(-3.)], 1.0, &o).unwrap();
         assert_eq!(z.dt(), want, "zpk");
-        // frd() treats an omitted dt as unspecified while python uses
-        // control.default_dt (0); pass the timebase explicitly (reported gap)
         let f = frd(
             vec![vec![vec![c64(1.), c64(1.), c64(1.)]]],
             vec![1., 2., 3.],
             false,
-            &IoOptions { dt: Some(dt.unwrap_or(Continuous)), ..Default::default() },
+            &IoOptions { dt, ..Default::default() },
         )
         .unwrap();
         assert_eq!(f.dt(), want, "frd");
