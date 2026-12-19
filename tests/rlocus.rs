@@ -74,3 +74,15 @@ fn test_rlocus_singleton_and_aliases() {
     assert_eq!(r.0[0].loci.as_ref().unwrap().len(), 1);
     rlocus(&[sys], None, &Default::default()).unwrap();
 }
+
+#[test]
+fn test_rlocus_default_wn() {
+    // zpk2tf([-1e-2, 1-1e7j, 1+1e7j], [0, -1e7j, 1e7j], 1): widely spread
+    // poles/zeros must not hang the default gain/grid computation.
+    let num = [1.0, -1.99, 100000000000000.98, 1000000000000.01];
+    let den = [1.0, 0.0, 1e14, 0.0];
+    let sys: System = tf_siso(&num, &den, &IoOptions::default()).unwrap().into();
+    let t = std::time::Instant::now();
+    root_locus_plot(&[sys], None, &Default::default()).unwrap();
+    assert!(t.elapsed().as_secs_f64() < 2.0);
+}
