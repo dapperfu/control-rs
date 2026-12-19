@@ -10,7 +10,7 @@ use crate::statesp::StateSpace;
 
 /// Purpose: Result of [`find_operating_point`] (`OperatingPoint`).
 /// Rationale: Python's object unpacks to `(x, u[, y][, result])`; Rust exposes the fields directly. On failure `states`/`inputs`/`outputs` are `None`, as python sets them.
-/// Reference: Req: SRS-NLSYS-010, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-009, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/nlsys.py, OperatingPoint
 #[derive(Debug, Clone, PartialEq)]
 pub struct OperatingPoint {
@@ -26,7 +26,7 @@ pub struct OperatingPoint {
 
 /// Purpose: Keyword arguments of [`find_operating_point`].
 /// Rationale: Mirrors python's optional arguments; `None` means "not given".
-/// Reference: Req: SRS-NLSYS-011, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-010, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/nlsys.py, find_operating_point
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct FindOperatingPointOptions {
@@ -51,7 +51,7 @@ pub struct FindOperatingPointOptions {
 /// Purpose: Find an equilibrium / operating point of a system (`find_operating_point`).
 /// Rationale: Builds the same residual functions as python (state derivative, discrete-time fixed point, output targets, fixed index sets) and solves them with [`crate::optimize::root`].
 /// Constraints: The root finder is Levenberg-Marquardt instead of MINPACK `hybr`; results agree at solver tolerance. A one-element `x0`/`u0` is broadcast.
-/// Reference: Req: SRS-NLSYS-006, SRS-NLSYS-011, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-005, SRS-NLSYS-010, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/nlsys.py, find_operating_point
 pub fn find_operating_point(
     sys: &dyn NlDynamics,
@@ -182,7 +182,7 @@ pub fn find_operating_point(
 
 /// Purpose: Alias of [`find_operating_point`] (`find_eqpt`).
 /// Rationale: python keeps the legacy name.
-/// Reference: Req: SRS-NLSYS-006, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-005, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/nlsys.py, find_eqpt
 pub fn find_eqpt(
     sys: &dyn NlDynamics,
@@ -239,7 +239,7 @@ pub(crate) fn linearize_impl<S: NlDynamics + ?Sized>(
 
 /// Purpose: Linearize a system about an operating point (`linearize`).
 /// Rationale: Forward differences with step `eps` (python default `1e-6`), so the Jacobians equal python's to rounding; `copy_names` copies signal names and appends the `linearized` name prefix/suffix.
-/// Reference: Req: SRS-NLSYS-007, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-006, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/nlsys.py, linearize NonlinearIOSystem.linearize
 pub fn linearize(
     sys: &dyn NlDynamics,
