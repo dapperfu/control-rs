@@ -84,6 +84,9 @@ def _dt(dt):
     return float(dt)
 
 
+SKIPPED = []
+
+
 class Fixture:
     """Collect cases for one module and write tests/fixtures/<module>.json."""
 
@@ -94,6 +97,15 @@ class Fixture:
     def add(self, name, inputs, expected):
         if name in self.cases:
             raise KeyError(f"{self.module}: duplicate case {name}")
+        if callable(expected):
+            try:
+                expected = expected()
+            except (ImportError, TypeError, ValueError,
+                    NotImplementedError) as exc:
+                if "slycot" not in str(exc).lower():
+                    raise
+                SKIPPED.append(f"{self.module}::{name} (needs slycot)")
+                return
         self.cases[name] = {"inputs": enc(inputs), "expected": enc(expected)}
 
     def write(self):
