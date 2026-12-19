@@ -108,10 +108,10 @@ impl StateSpace {
             d = Mat::zeros(c.nrows(), b.ncols());
         }
         if d.nrows() * d.ncols() > 0 && b.nrows() * b.ncols() == 0 {
-            b = Mat::zeros(n, d.ncols());
+            b = Mat::zeros(0, d.ncols());
         }
         if d.nrows() * d.ncols() > 0 && c.nrows() * c.ncols() == 0 {
-            c = Mat::zeros(d.nrows(), n);
+            c = Mat::zeros(d.nrows(), 0);
         }
         let (m, p) = (b.ncols(), c.nrows());
         check_shape(b.as_ref(), n, m, "B")?;
@@ -323,55 +323,98 @@ impl StateSpace {
     }
 
     /// LaTeX/HTML representation (`_repr_html_`), `None` when too large.
+    ///
+    /// Layout follows python's `_latex_partitioned`, `_latex_partitioned_stateless`
+    /// and `_latex_separate`; numbers are split by `_f2s` using
+    /// `statesp.latex_num_format` (a `.<n>g` format).
     pub fn latex(&self) -> Result<Option<String>> {
         let size = self.nstates() + self.noutputs().max(self.ninputs());
         if size as f64 > config::get_f64("statesp.latex_maxsize").unwrap_or(10.0) {
             return Ok(None);
         }
         let ty = config::get_str("statesp.latex_repr_type").unwrap_or_else(|| "partitioned".into());
-        let fmt = |m: &Mat<f64>| -> String {
-            (0..m.nrows())
-                .map(|i| {
-                    (0..m.ncols())
-                        .map(|j| format!("\\phantom{{-}}{}", crate::lti::fmt_g(m[(i, j)], 3)))
-                        .collect::<Vec<_>>()
-                        .join("&")
-                })
-                .collect::<Vec<_>>()
-                .join("\\\\\n")
-        };
-        let body = match ty.as_str() {
-            "partitioned" => {
-                let top = crate::linalg::hstack(&[self.a.as_ref(), self.b.as_ref()])?;
-                let bot = crate::linalg::hstack(&[self.c.as_ref(), self.d.as_ref()])?;
-                format!(
-                    "$$\n\\left[\\begin{{array}}{{c}}\n{}\\\\\n\\hline\n{}\n\\end{{array}}\\right]\n$$",
-                    fmt(&top),
-                    fmt(&bot)
-                )
+        let nf = config::get_str("statesp.latex_num_format").unwrap_or_else(|| ".3g".into());
+        let prec: usize = nf
+            .strip_prefix('.')
+            .and_then(|r| r.strip_suffix('g'))
+            .and_then(|r| r.parse().ok())
+            .ok_or_else(|| Error::Value(format!("unsupported statesp.latex_num_format '{nf}'")))?;
+        let f2s = |x: f64| -> String {
+            let raw = crate::lti::fmt_g(x, prec).to_lowercase();
+            let (sig, exp) = match raw.split_once('e') {
+                Some((s, e)) => (s.to_string(), Some(e.parse::<i32>().unwrap_or(0))),
+                None => (raw.clone(), None),
+            };
+            let mut s = match sig.split_once('.') {
+                Some((w, f)) => format!("{w}.&\\hspace{{-1em}}{f}"),
+                None => format!("{sig}\\phantom{{.}}&\\hspace{{-1em}}"),
+            };
+            match exp {
+                Some(e) => s += &format!("&\\hspace{{-1em}}\\cdot10^{{{e}}}"),
+                None => s += "&\\hspace{-1em}\\phantom{\\cdot}",
             }
-            "separate" => [
-                ("A", &self.a),
-                ("B", &self.b),
-                ("C", &self.c),
-                ("D", &self.d),
-            ]
-            .iter()
-            .map(|(n, m)| {
-                format!(
-                    "{n} = \\left[\\begin{{array}}{{}}\n{}\n\\end{{array}}\\right]",
-                    fmt(m)
-                )
-            })
-            .collect::<Vec<_>>()
-            .join("\n"),
+            s
+        };
+        let rows = |l: &Mat<f64>, r: Option<&Mat<f64>>| -> Vec<String> {
+            (0..l.nrows())
+                .map(|i| {
+                    let mut v: Vec<String> = (0..l.ncols()).map(|j| f2s(l[(i, j)])).collect();
+                    if let Some(r) = r {
+                        v.extend((0..r.ncols()).map(|j| f2s(r[(i, j)])));
+                    }
+                    v.join("&") + "\\\\"
+                })
+                .collect()
+        };
+        let (n, m) = (self.nstates(), self.ninputs());
+        let mut lines: Vec<String> = vec!["$$".into()];
+        match ty.as_str() {
+            "partitioned" if n == 0 => {
+                lines.push(format!("\\left[\\begin{{array}}{{{}}}", "rll".repeat(m)));
+                lines.extend(rows(&self.d, None));
+                lines.push("\\end{array}\\right]".into());
+            }
+            "partitioned" => {
+                lines.push(format!(
+                    "\\left[\\begin{{array}}{{{}|{}}}",
+                    "rll".repeat(n),
+                    "rll".repeat(m)
+                ));
+                lines.extend(rows(&self.a, Some(&self.b)));
+                lines.push("\\hline".into());
+                lines.extend(rows(&self.c, Some(&self.d)));
+                lines.push("\\end{array}\\right]".into());
+            }
+            "separate" => {
+                lines.push("\\begin{array}{ll}".into());
+                let fmt_matrix = |mat: &Mat<f64>, name: &str| -> Vec<String> {
+                    let mut v = vec![format!(
+                        "{name} = \\left[\\begin{{array}}{{{}}}",
+                        "rll".repeat(mat.ncols())
+                    )];
+                    v.extend(rows(mat, None));
+                    v.push("\\end{array}\\right]".into());
+                    v
+                };
+                if n > 0 {
+                    lines.extend(fmt_matrix(&self.a, "A"));
+                    lines.push("&".into());
+                    lines.extend(fmt_matrix(&self.b, "B"));
+                    lines.push("\\\\".into());
+                    lines.extend(fmt_matrix(&self.c, "C"));
+                    lines.push("&".into());
+                }
+                lines.extend(fmt_matrix(&self.d, "D"));
+                lines.push("\\end{array}".into());
+            }
             _ => {
                 return Err(Error::Value(format!(
                     "Unknown statesp.latex_repr_type '{ty}'"
                 )));
             }
-        };
-        Ok(Some(format!("{}\n{}", self.repr_info(true), body)))
+        }
+        lines.push("$$".into());
+        Ok(Some(format!("{}\n{}", self.repr_info(true), lines.join("\n"))))
     }
 }
 
