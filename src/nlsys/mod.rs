@@ -489,3 +489,23 @@ pub fn process_vector_argument(arg: &[f64], name: &str, size: usize) -> Result<V
 pub(crate) fn generic(prefix: &str, n: usize) -> Vec<String> {
     generic_labels(prefix, n)
 }
+
+/// Purpose: Let nonlinear systems be drawn by `phase_plane_plot` (python accepts any `NonlinearIOSystem`).
+/// Rationale: The phase-plane trait needs the zero-input vector field with default parameters.
+/// Reference: Req: SRS-NLSYS-001, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: python-control/control/phaseplot.py, _create_system
+impl crate::phaseplot::PhasePlaneSystem for NonlinearIOSystem {
+    fn rhs(&self, t: f64, x: &[f64]) -> Vec<f64> {
+        let u = vec![0.0; self.ninputs()];
+        NlDynamics::rhs(self, t, x, &u, &self.params).unwrap_or_else(|_| vec![f64::NAN; x.len()])
+    }
+    fn nstates(&self) -> usize {
+        InputOutputSystem::nstates(self)
+    }
+    fn name(&self) -> String {
+        self.io.name.clone()
+    }
+    fn state_labels(&self) -> Vec<String> {
+        self.io.states.clone()
+    }
+}
