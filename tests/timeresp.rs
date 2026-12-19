@@ -358,3 +358,39 @@ fn test_auto_generated_time_vector_dt_cont1() {
         assert_close(dt, 0.25133 / wn, 0.0, 1.5e-5, "dt");
     }
 }
+
+#[test]
+fn test_step_pole_cancellation() {
+    let a = System::Tf(tfs(&[1.881e6], &[188.1, 1.881e6]).unwrap());
+    let b = System::Tf(tfs(&[1.067e5, 5.791e4], &[10.67, 1.067e5, 5.791e4]).unwrap());
+    let ia = *step_info(&a, None, &Default::default()).unwrap().siso().unwrap();
+    let ib = *step_info(&b, None, &Default::default()).unwrap().siso().unwrap();
+    let (_, dt) = ideal_tfinal_and_dt(&a, true).unwrap();
+    for k in ["RiseTime", "SettlingTime", "PeakTime"] {
+        assert_close(ia.get(k).unwrap(), ib.get(k).unwrap(), 0.0, dt, k);
+    }
+    for k in ["Overshoot", "Undershoot", "Peak", "SteadyStateValue"] {
+        assert_close(ia.get(k).unwrap(), ib.get(k).unwrap(), 5e-3, 0.0, k);
+    }
+}
+
+#[test]
+fn test_discrete_time_impulse_input() {
+    for (dt, tb) in [(1.0, control_rs::Timebase::DiscreteUnspecified), (0.5, control_rs::Timebase::Discrete(0.5))] {
+        let s = match ss(&[&[0.5, 0.25], &[0.0, 0.5]], &[&[1.0, 0.0], &[0.0, 1.0]], &[&[1.0, 0.0], &[0.0, 1.0]], &[&[0.0, 0.0], &[0.0, 0.0]], 0.0) {
+            System::Ss(s) => System::Ss(s.with_dt(tb)),
+            _ => unreachable!(),
+        };
+        let r = impulse_response(&s, Some(&[dt * 3.0]), &Default::default()).unwrap();
+        let u = r.inputs().unwrap().unwrap();
+        assert_eq!(u.shape, vec![2, 2, 4]);
+        for i in 0..2 {
+            for j in 0..2 {
+                for k in 0..4 {
+                    let e = if i == j && k == 0 { 1.0 / dt } else { 0.0 };
+                    assert_eq!(u.get(&[i, j, k]).unwrap(), e);
+                }
+            }
+        }
+    }
+}
