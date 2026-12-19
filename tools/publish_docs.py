@@ -37,21 +37,45 @@ td:first-child,th:first-child{{text-align:left}} .none{{color:#5a6478;font-style
 <script>
 const data = {results};
 const el = document.getElementById("bench");
+const fmt = x => x == null ? "-" : x.toExponential(3);
+function plot(rows) {{
+  const pts = rows.flatMap(r => [r.python_s, r.rust_s]).filter(x => x > 0);
+  if (!pts.length) return "";
+  const W = 420, H = 260, L = 60, B = 36, T = 10, R = 10;
+  const ns = rows.map(r => r.n), lx0 = Math.log10(Math.min(...ns)), lx1 = Math.log10(Math.max(...ns)) || lx0 + 1;
+  const ly0 = Math.floor(Math.log10(Math.min(...pts))), ly1 = Math.ceil(Math.log10(Math.max(...pts)));
+  const X = n => L + (Math.log10(n) - lx0) / Math.max(lx1 - lx0, 1e-9) * (W - L - R);
+  const Y = t => H - B - (Math.log10(t) - ly0) / Math.max(ly1 - ly0, 1) * (H - B - T);
+  let s = `<svg width="${{W}}" height="${{H}}" role="img" aria-label="time against n" style="font:11px system-ui">`;
+  for (let e = ly0; e <= ly1; e++) s += `<line x1="${{L}}" x2="${{W - R}}" y1="${{Y(10 ** e)}}" y2="${{Y(10 ** e)}}" stroke="#e4e7ec"/><text x="${{L - 4}}" y="${{Y(10 ** e) + 4}}" text-anchor="end">1e${{e}}</text>`;
+  for (const n of ns) s += `<text x="${{X(n)}}" y="${{H - B + 14}}" text-anchor="middle">${{n}}</text>`;
+  s += `<text x="${{(L + W) / 2}}" y="${{H - 4}}" text-anchor="middle">n</text><text x="12" y="${{H / 2}}" transform="rotate(-90 12 ${{H / 2}})" text-anchor="middle">seconds</text>`;
+  for (const [key, col, name, y] of [["python_s", "#c2410c", "python-control", 14], ["rust_s", "#1d4ed8", "control-rs", 28]]) {{
+    const p = rows.filter(r => r[key] > 0).map(r => [X(r.n), Y(r[key])]);
+    if (p.length) s += `<polyline fill="none" stroke="${{col}}" stroke-width="2" points="${{p.map(q => q.join(",")).join(" ")}}"/>` +
+      p.map(q => `<circle cx="${{q[0]}}" cy="${{q[1]}}" r="3" fill="${{col}}"/>`).join("");
+    s += `<rect x="${{L + 8}}" y="${{y - 8}}" width="10" height="3" fill="${{col}}"/><text x="${{L + 22}}" y="${{y - 4}}">${{name}}</text>`;
+  }}
+  return s + "</svg>";
+}}
 if (!data || !data.results || !data.results.length) {{
-  el.innerHTML = '<p class="none">No benchmark results yet. Results appear here once the Rust implementation exists and the TP-001 harness has run.</p>';
+  el.innerHTML = '<p class="none">No benchmark results yet.</p>';
 }} else {{
+  const m = data.meta || {{}};
+  let out = "<table>" + Object.entries(m).map(([k, v]) => `<tr><th>${{k}}</th><td style="text-align:left">${{v}}</td></tr>`).join("") + "</table>";
+  out += "<p>Speedup = python_s / rust_s, shown only for cases whose Rust result passed the correctness check (status ok). " +
+         "python-unavailable: python-control needs slycot, which is not installed; only the Rust time is shown. skip: a single call exceeded 60 s.</p>";
   const byFn = {{}};
   for (const r of data.results) (byFn[r.function] ||= []).push(r);
-  let out = "";
   for (const [fn, rows] of Object.entries(byFn)) {{
     rows.sort((a, b) => a.n - b.n);
-    out += `<h3>${{fn}}</h3><table><tr><th>n</th><th>Python (s)</th><th>Rust (s)</th><th>Speedup</th><th>Status</th></tr>`;
+    out += `<h3>${{fn}}</h3><div style="display:flex;gap:1.5rem;flex-wrap:wrap;align-items:flex-start"><table><tr><th>n</th><th>Python (s)</th><th>Rust (s)</th><th>Speedup</th><th>Status</th></tr>`;
     for (const r of rows) {{
       const ok = r.status === "ok" && r.python_s && r.rust_s;
-      out += `<tr><td>${{r.n}}</td><td>${{r.python_s ?? "-"}}</td><td>${{r.rust_s ?? "-"}}</td>` +
+      out += `<tr title="${{(r.note || "").replace(/"/g, "&quot;")}}"><td>${{r.n}}</td><td>${{fmt(r.python_s)}}</td><td>${{fmt(r.rust_s)}}</td>` +
              `<td>${{ok ? (r.python_s / r.rust_s).toFixed(1) + "x" : "-"}}</td><td>${{r.status}}</td></tr>`;
     }}
-    out += "</table>";
+    out += "</table>" + plot(rows) + "</div>";
   }}
   el.innerHTML = out;
 }}
