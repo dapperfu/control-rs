@@ -16,6 +16,7 @@ pub mod statesp;
 pub mod xferfcn;
 
 // wave-1 modules (each agent adds its own `pub mod` line and re-exports below)
+pub mod delay;
 pub mod ode;
 
 pub use config::{
@@ -41,3 +42,4 @@ pub use statesp::{
     ssdata, summing_junction, tf2io, tf2ss,
 };
 pub use xferfcn::{TransferFunction, ss2tf, tf, tf_from, tf_siso, tf_var, tfdata, zpk};
+pub use delay::pade;
