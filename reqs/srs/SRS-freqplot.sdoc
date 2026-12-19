@@ -1,0 +1,204 @@
+[DOCUMENT]
+TITLE: SRS freqplot: port of python-control control/freqplot.py
+
+[REQUIREMENT]
+UID: SRS-FREQPLOT-001
+TITLE: bode_plot
+STATEMENT: >>>
+control_rs::freqplot SHALL provide bode_plot, a 1:1 port of python-control function ``bode_plot(data, omega=None, *fmt, ax=None, omega_limits=None, omega_num=None, plot=None, plot_magnitude=True, plot_phase=None, overlay_outputs=None, overlay_inputs=None, phase_label=None, magnitude_label=None, label=None, display_margins=None, margins_method='best', title=None, sharex=None, sharey=None, **kwargs)`` from control/freqplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Bode plot for a system.
+<<<
+COMMENT: >>>
+Ported from: control/freqplot.py, bode_plot
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-FREQPLOT-002
+TITLE: NyquistResponseData
+STATEMENT: >>>
+control_rs::freqplot SHALL provide struct/trait NyquistResponseData, a 1:1 port of python-control class ``NyquistResponseData`` from control/freqplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Nyquist response data object.
+<<<
+COMMENT: >>>
+Ported from: control/freqplot.py, NyquistResponseData
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-FREQPLOT-003
+TITLE: nyquist_response
+STATEMENT: >>>
+control_rs::freqplot SHALL provide nyquist_response, a 1:1 port of python-control function ``nyquist_response(sysdata, omega=None, omega_limits=None, omega_num=None, return_contour=False, warn_encirclements=True, warn_nyquist=True, _kwargs=None, _check_kwargs=True, **kwargs)`` from control/freqplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Nyquist response for a system.
+<<<
+COMMENT: >>>
+Ported from: control/freqplot.py, nyquist_response
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-FREQPLOT-004
+TITLE: nyquist_plot
+STATEMENT: >>>
+control_rs::freqplot SHALL provide nyquist_plot, a 1:1 port of python-control function ``nyquist_plot(data, omega=None, plot=None, label_freq=0, color=None, label=None, return_contour=None, title=None, ax=None, unit_circle=False, mt_circles=None, ms_circles=None, **kwargs)`` from control/freqplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Nyquist plot for a system.
+<<<
+COMMENT: >>>
+Ported from: control/freqplot.py, nyquist_plot
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-FREQPLOT-005
+TITLE: singular_values_response
+STATEMENT: >>>
+control_rs::freqplot SHALL provide singular_values_response, a 1:1 port of python-control function ``singular_values_response(sysdata, omega=None, omega_limits=None, omega_num=None, Hz=False)`` from control/freqplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Singular value response for a system.
+<<<
+COMMENT: >>>
+Ported from: control/freqplot.py, singular_values_response
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-FREQPLOT-006
+TITLE: singular_values_plot
+STATEMENT: >>>
+control_rs::freqplot SHALL provide singular_values_plot, a 1:1 port of python-control function ``singular_values_plot(data, omega=None, *fmt, plot=None, omega_limits=None, omega_num=None, ax=None, label=None, title=None, **kwargs)`` from control/freqplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Plot the singular values for a system.
+<<<
+COMMENT: >>>
+Ported from: control/freqplot.py, singular_values_plot
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-FREQPLOT-007
+TITLE: gangof4_plot
+STATEMENT: >>>
+control_rs::freqplot SHALL provide gangof4_plot, a 1:1 port of python-control function ``gangof4_plot(*args, omega=None, omega_limits=None, omega_num=None, Hz=False, **kwargs)`` from control/freqplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: gangof4_plot(response)     gangof4_plot(P, C, omega)
+<<<
+COMMENT: >>>
+Ported from: control/freqplot.py, gangof4_plot
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-FREQPLOT-008
+TITLE: gangof4_response
+STATEMENT: >>>
+control_rs::freqplot SHALL provide gangof4_response, a 1:1 port of python-control function ``gangof4_response(P, C, omega=None, omega_limits=None, omega_num=None, Hz=False)`` from control/freqplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Compute response of "Gang of 4" transfer functions.
+<<<
+COMMENT: >>>
+Ported from: control/freqplot.py, gangof4_response
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-FREQPLOT-009
+TITLE: bode
+STATEMENT: >>>
+control_rs::freqplot SHALL provide bode, a 1:1 port of python-control alias ``bode`` from control/freqplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/freqplot.py, bode
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-FREQPLOT-010
+TITLE: nyquist
+STATEMENT: >>>
+control_rs::freqplot SHALL provide nyquist, a 1:1 port of python-control alias ``nyquist`` from control/freqplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/freqplot.py, nyquist
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-FREQPLOT-011
+TITLE: gangof4
+STATEMENT: >>>
+control_rs::freqplot SHALL provide gangof4, a 1:1 port of python-control alias ``gangof4`` from control/freqplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/freqplot.py, gangof4
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-FREQPLOT-012
+TITLE: FrequencyResponseList
+STATEMENT: >>>
+control_rs::freqplot SHALL provide struct/trait FrequencyResponseList, a 1:1 port of python-control class ``FrequencyResponseList`` from control/freqplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: List of FrequencyResponseData objects with plotting capability.
+<<<
+COMMENT: >>>
+Ported from: control/freqplot.py, FrequencyResponseList
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-FREQPLOT-013
+TITLE: NyquistResponseList
+STATEMENT: >>>
+control_rs::freqplot SHALL provide struct/trait NyquistResponseList, a 1:1 port of python-control class ``NyquistResponseList`` from control/freqplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: List of NyquistResponseData objects with plotting capability.
+<<<
+COMMENT: >>>
+Ported from: control/freqplot.py, NyquistResponseList
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
