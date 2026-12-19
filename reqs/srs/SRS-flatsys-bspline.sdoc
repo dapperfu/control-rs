@@ -1,0 +1,19 @@
+[DOCUMENT]
+TITLE: SRS flatsys/bspline: port of python-control control/flatsys/bspline.py
+
+[REQUIREMENT]
+UID: SRS-FLATSYS-BSPLINE-001
+TITLE: BSplineFamily
+STATEMENT: >>>
+control_rs::flatsys::bspline SHALL provide struct/trait BSplineFamily, a 1:1 port of python-control class ``BSplineFamily`` from control/flatsys/bspline.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: B-spline basis functions.
+<<<
+COMMENT: >>>
+Ported from: control/flatsys/bspline.py, BSplineFamily
+Reference (unverified, SSS-PROC-003): M. J. van Nieuwstadt, Trajectory Generation for Nonlinear Control Systems, PhD thesis, California Institute of Technology, 1997
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
