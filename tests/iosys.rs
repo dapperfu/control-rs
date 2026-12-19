@@ -559,3 +559,94 @@ fn test_lineariosys_statespace() {
     let m = b.mul(&a).unwrap();
     assert_eq!((m.ninputs(), m.noutputs(), m.nstates()), (2, 2, 4));
 }
+
+fn plant(out: usize, inp: usize) -> StateSpace {
+    rss(2, out, inp, &RssOptions { strictly_proper: true, ..Default::default() }).unwrap().with_name("P").unwrap()
+}
+
+/// TestIOSys.test_operand_conversion (all parametrized cases; python's
+/// operator dunders map onto the StateSpace arithmetic methods).
+#[test]
+fn test_operand_conversion() {
+    let p = plant(2, 2);
+    let c = || rss(2, 2, 2, &RssOptions::default()).unwrap();
+    let k = mat(&[&[0.3, 0.7], &[0.1, 0.9]]).unwrap();
+    let results = [
+        p.mul(&c()).unwrap(),
+        p.mul_scalar(2.0).unwrap(),
+        p.mul_mat(k.as_ref()).unwrap(),
+        c().mul(&p).unwrap(),
+        p.rmul_mat(k.as_ref()).unwrap(),
+        p.add(&c()).unwrap(),
+        p.add_scalar(2.0).unwrap(),
+        p.add_mat(k.as_ref()).unwrap(),
+        c().add(&p).unwrap(),
+        (2.0 + &p).unwrap(),
+        p.sub(&c()).unwrap(),
+        p.add_scalar(-2.0).unwrap(),
+        c().sub(&p).unwrap(),
+        (2.0 - &p).unwrap(),
+    ];
+    for pc in results {
+        assert_eq!((pc.noutputs(), pc.ninputs()), (2, 2));
+    }
+    // mixed StateSpace / scalar (2x3 plant times 2 → still 2x3)
+    let p23 = plant(2, 3);
+    assert_eq!((p23.mul_scalar(2.0).unwrap().noutputs(), p23.mul_scalar(2.0).unwrap().ninputs()), (2, 3));
+}
+
+/// TestIOSys.test_operand_incompatible
+#[test]
+fn test_operand_incompatible() {
+    let p = plant(2, 2);
+    let p23 = plant(2, 3);
+    let r32 = rss(2, 3, 2, &RssOptions::default()).unwrap();
+    let r23 = rss(2, 2, 3, &RssOptions::default()).unwrap();
+    let k = mat(&[&[2.0]]).unwrap();
+    let errs = [
+        p.mul(&r32),
+        p23.mul_mat(k.as_ref()),
+        r23.mul(&p),
+        p.add(&r32),
+        r23.add(&p),
+        p23.add_mat(k.as_ref()),
+        p.sub(&r32),
+        r23.sub(&p),
+    ];
+    for e in errs {
+        assert!(matches!(&e, Err(control_rs::Error::Value(m)) if m.contains("incompatible")), "{e:?}");
+    }
+    // NonlinearIOSystem operators
+    let (pa, r32a, r23a) = (arc(p), arc(r32), arc(r23));
+    assert!(nl::ops::series(r32a.clone(), pa.clone()).is_err());
+    assert!(nl::ops::series(pa.clone(), r23a.clone()).is_err());
+    assert!(nl::ops::parallel(pa.clone(), r32a.clone(), 1.0).is_err());
+    assert!(nl::ops::parallel(r23a.clone(), pa.clone(), 1.0).is_err());
+    assert!(nl::ops::parallel(pa.clone(), r32a, -1.0).is_err());
+    assert!(nl::ops::parallel(r23a, pa, -1.0).is_err());
+}
+
+/// TestIOSys.test_duplicates (name-collision part; python's "duplicate
+/// object" identity warning has no Rust equivalent since Arc'd systems are
+/// distinct values)
+#[test]
+fn test_duplicates() {
+    let sq = |name: &str| -> nl::DynSys {
+        Arc::new(
+            nl::nlsys(None, Some(nl::sysfn(|_t, _x, u, _p| vec![u[0] * u[0]])), Params::new(), &IoOptions {
+                inputs: Some(1.into()),
+                outputs: Some(1.into()),
+                name: Some(name.into()),
+                ..Default::default()
+            })
+            .unwrap(),
+        )
+    };
+    // python passes states=0 and silently ends with nstates=0 despite the
+    // subsystem states; control_rs rejects that label count, so states are left generic.
+    let io0 = IoOptions { inputs: Some(0.into()), outputs: Some(0.into()), ..Default::default() };
+    let ic = nl::InterconnectedSystem::new(vec![sq("sys"), arc(siso_linsys()), sq("sys")], &[], &[], &[], None, &io0, None).unwrap();
+    assert!(ic.warnings.iter().any(|w| w.contains("duplicate name")), "{:?}", ic.warnings);
+    let ic = nl::InterconnectedSystem::new(vec![sq("nlios1"), arc(siso_linsys()), sq("nlios2")], &[], &[], &[], None, &io0, None).unwrap();
+    assert!(!ic.warnings.iter().any(|w| w.contains("duplicate")), "{:?}", ic.warnings);
+}
