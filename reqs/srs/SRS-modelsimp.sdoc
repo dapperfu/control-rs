@@ -1,0 +1,179 @@
+[DOCUMENT]
+TITLE: SRS modelsimp: port of python-control control/modelsimp.py
+
+[REQUIREMENT]
+UID: SRS-MODELSIMP-001
+TITLE: hankel_singular_values
+STATEMENT: >>>
+control_rs::modelsimp SHALL provide hankel_singular_values, a 1:1 port of python-control function ``hankel_singular_values(sys)`` from control/modelsimp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Calculate the Hankel singular values.
+<<<
+COMMENT: >>>
+Ported from: control/modelsimp.py, hankel_singular_values
+Reference (unverified, SSS-PROC-003): S. Gugercin, Projection Methods for Model Reduction of Large-Scale Dynamical Systems, PhD thesis, Rice University, 2003
+Reference (unverified, SSS-PROC-003): Paper: B. C. Moore, Principal component analysis in linear systems, IEEE TAC 26(1), 1981
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-MODELSIMP-002
+TITLE: balanced_reduction
+STATEMENT: >>>
+control_rs::modelsimp SHALL provide balanced_reduction, a 1:1 port of python-control function ``balanced_reduction(sys, orders, method='truncate', alpha=None)`` from control/modelsimp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Balanced reduced order model of system of a given order.
+<<<
+COMMENT: >>>
+Ported from: control/modelsimp.py, balanced_reduction
+Reference (unverified, SSS-PROC-003): S. Gugercin, Projection Methods for Model Reduction of Large-Scale Dynamical Systems, PhD thesis, Rice University, 2003
+Reference (unverified, SSS-PROC-003): Paper: B. C. Moore, Principal component analysis in linear systems, IEEE TAC 26(1), 1981
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-MODELSIMP-003
+TITLE: model_reduction
+STATEMENT: >>>
+control_rs::modelsimp SHALL provide model_reduction, a 1:1 port of python-control function ``model_reduction(sys, elim_states=None, method='matchdc', elim_inputs=None, elim_outputs=None, keep_states=None, keep_inputs=None, keep_outputs=None, warn_unstable=True)`` from control/modelsimp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Model reduction by input, output, or state elimination.
+<<<
+COMMENT: >>>
+Ported from: control/modelsimp.py, model_reduction
+Reference (unverified, SSS-PROC-003): S. Gugercin, Projection Methods for Model Reduction of Large-Scale Dynamical Systems, PhD thesis, Rice University, 2003
+Reference (unverified, SSS-PROC-003): Paper: B. C. Moore, Principal component analysis in linear systems, IEEE TAC 26(1), 1981
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-MODELSIMP-004
+TITLE: minimal_realization
+STATEMENT: >>>
+control_rs::modelsimp SHALL provide minimal_realization, a 1:1 port of python-control function ``minimal_realization(sys, tol=None, verbose=True)`` from control/modelsimp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Eliminate uncontrollable or unobservable states.
+<<<
+COMMENT: >>>
+Ported from: control/modelsimp.py, minimal_realization
+Reference (unverified, SSS-PROC-003): S. Gugercin, Projection Methods for Model Reduction of Large-Scale Dynamical Systems, PhD thesis, Rice University, 2003
+Reference (unverified, SSS-PROC-003): Paper: B. C. Moore, Principal component analysis in linear systems, IEEE TAC 26(1), 1981
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-MODELSIMP-005
+TITLE: eigensys_realization
+STATEMENT: >>>
+control_rs::modelsimp SHALL provide eigensys_realization, a 1:1 port of python-control function ``eigensys_realization(arg, r, m=None, n=None, dt=True, transpose=False)`` from control/modelsimp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: eigensys_realization(YY, r)
+<<<
+COMMENT: >>>
+Ported from: control/modelsimp.py, eigensys_realization
+Reference (unverified, SSS-PROC-003): S. Gugercin, Projection Methods for Model Reduction of Large-Scale Dynamical Systems, PhD thesis, Rice University, 2003
+Reference (unverified, SSS-PROC-003): Paper: B. C. Moore, Principal component analysis in linear systems, IEEE TAC 26(1), 1981
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-MODELSIMP-006
+TITLE: markov
+STATEMENT: >>>
+control_rs::modelsimp SHALL provide markov, a 1:1 port of python-control function ``markov(*args, m=None, transpose=False, dt=None, truncate=False)`` from control/modelsimp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: markov(Y, U, [, m])
+<<<
+COMMENT: >>>
+Ported from: control/modelsimp.py, markov
+Reference (unverified, SSS-PROC-003): S. Gugercin, Projection Methods for Model Reduction of Large-Scale Dynamical Systems, PhD thesis, Rice University, 2003
+Reference (unverified, SSS-PROC-003): Paper: B. C. Moore, Principal component analysis in linear systems, IEEE TAC 26(1), 1981
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-MODELSIMP-007
+TITLE: hsvd
+STATEMENT: >>>
+control_rs::modelsimp SHALL provide hsvd, a 1:1 port of python-control alias ``hsvd`` from control/modelsimp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/modelsimp.py, hsvd
+Reference (unverified, SSS-PROC-003): S. Gugercin, Projection Methods for Model Reduction of Large-Scale Dynamical Systems, PhD thesis, Rice University, 2003
+Reference (unverified, SSS-PROC-003): Paper: B. C. Moore, Principal component analysis in linear systems, IEEE TAC 26(1), 1981
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-MODELSIMP-008
+TITLE: balred
+STATEMENT: >>>
+control_rs::modelsimp SHALL provide balred, a 1:1 port of python-control alias ``balred`` from control/modelsimp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/modelsimp.py, balred
+Reference (unverified, SSS-PROC-003): S. Gugercin, Projection Methods for Model Reduction of Large-Scale Dynamical Systems, PhD thesis, Rice University, 2003
+Reference (unverified, SSS-PROC-003): Paper: B. C. Moore, Principal component analysis in linear systems, IEEE TAC 26(1), 1981
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-MODELSIMP-009
+TITLE: modred
+STATEMENT: >>>
+control_rs::modelsimp SHALL provide modred, a 1:1 port of python-control alias ``modred`` from control/modelsimp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/modelsimp.py, modred
+Reference (unverified, SSS-PROC-003): S. Gugercin, Projection Methods for Model Reduction of Large-Scale Dynamical Systems, PhD thesis, Rice University, 2003
+Reference (unverified, SSS-PROC-003): Paper: B. C. Moore, Principal component analysis in linear systems, IEEE TAC 26(1), 1981
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-MODELSIMP-010
+TITLE: minreal
+STATEMENT: >>>
+control_rs::modelsimp SHALL provide minreal, a 1:1 port of python-control alias ``minreal`` from control/modelsimp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/modelsimp.py, minreal
+Reference (unverified, SSS-PROC-003): S. Gugercin, Projection Methods for Model Reduction of Large-Scale Dynamical Systems, PhD thesis, Rice University, 2003
+Reference (unverified, SSS-PROC-003): Paper: B. C. Moore, Principal component analysis in linear systems, IEEE TAC 26(1), 1981
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-MODELSIMP-011
+TITLE: era
+STATEMENT: >>>
+control_rs::modelsimp SHALL provide era, a 1:1 port of python-control alias ``era`` from control/modelsimp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/modelsimp.py, era
+Reference (unverified, SSS-PROC-003): S. Gugercin, Projection Methods for Model Reduction of Large-Scale Dynamical Systems, PhD thesis, Rice University, 2003
+Reference (unverified, SSS-PROC-003): Paper: B. C. Moore, Principal component analysis in linear systems, IEEE TAC 26(1), 1981
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
