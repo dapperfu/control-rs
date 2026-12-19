@@ -46,7 +46,7 @@ benches/             criterion benches (TP-001); tools/bench_python.py, tools/be
 - [x] W1-B Synthesis: statefbk, robust, passivity, sysnorm, stochsys
 - [x] W1-C Time domain: timeresp, timeplot, ctrlplot, phaseplot, ode
 - [ ] W1-D Frequency domain: freqplot, margins, nichols, descfcn, grid, pzmap, rlocus, sisotool
-- [ ] W1-E Nonlinear: nlsys (InterconnectedSystem, interconnect), optimize, optimal, flatsys/*
+- [x] W1-E Nonlinear: nlsys (InterconnectedSystem, interconnect), optimize, optimal, flatsys/*
 - [ ] W2 Test-suite port per SSS-TEST-001 with omission list `tests/OMITTED.md`
 - [ ] W3 Benchmarks per TP-001, results to docs/bench/results.json, regenerate docs/index.html
 - [ ] W4 Integration: cargo build/test/clippy clean, all SRS UIDs referenced in src
