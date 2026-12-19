@@ -1,0 +1,50 @@
+[DOCUMENT]
+TITLE: SRS phaseplot: port of python-control control/phaseplot.py
+
+[REQUIREMENT]
+UID: SRS-PHASEPLOT-001
+TITLE: phase_plane_plot
+STATEMENT: >>>
+control_rs::phaseplot SHALL provide phase_plane_plot, a 1:1 port of python-control function ``phase_plane_plot(sys, pointdata=None, timedata=None, gridtype=None, gridspec=None, plot_streamlines=None, plot_vectorfield=None, plot_streamplot=None, plot_equilpoints=True, plot_separatrices=True, ax=None, suppress_warnings=False, title=None, **kwargs)`` from control/phaseplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Plot phase plane diagram.
+<<<
+COMMENT: >>>
+Ported from: control/phaseplot.py, phase_plane_plot
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-PHASEPLOT-002
+TITLE: phase_plot
+STATEMENT: >>>
+control_rs::phaseplot SHALL provide phase_plot, a 1:1 port of python-control function ``phase_plot(odefun, X=None, Y=None, scale=1, X0=None, T=None, lingrid=None, lintime=None, logtime=None, timepts=None, parms=None, params=(), tfirst=False, verbose=True)`` from control/phaseplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: (legacy) Phase plot for 2D dynamical systems.
+<<<
+COMMENT: >>>
+Ported from: control/phaseplot.py, phase_plot
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-PHASEPLOT-003
+TITLE: box_grid
+STATEMENT: >>>
+control_rs::phaseplot SHALL provide box_grid, a 1:1 port of python-control function ``box_grid(xlimp, ylimp)`` from control/phaseplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Generate list of points on edge of box.
+<<<
+COMMENT: >>>
+Ported from: control/phaseplot.py, box_grid
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
