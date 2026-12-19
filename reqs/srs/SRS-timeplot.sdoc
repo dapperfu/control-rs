@@ -1,0 +1,34 @@
+[DOCUMENT]
+TITLE: SRS timeplot: port of python-control control/timeplot.py
+
+[REQUIREMENT]
+UID: SRS-TIMEPLOT-001
+TITLE: time_response_plot
+STATEMENT: >>>
+control_rs::timeplot SHALL provide time_response_plot, a 1:1 port of python-control function ``time_response_plot(data, *fmt, ax=None, plot_inputs=None, plot_outputs=True, transpose=False, overlay_traces=False, overlay_signals=False, add_initial_zero=True, label=None, trace_labels=None, title=None, relabel=True, **kwargs)`` from control/timeplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Plot the time response of an input/output system.
+<<<
+COMMENT: >>>
+Ported from: control/timeplot.py, time_response_plot
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-TIMEPLOT-002
+TITLE: combine_time_responses
+STATEMENT: >>>
+control_rs::timeplot SHALL provide combine_time_responses, a 1:1 port of python-control function ``combine_time_responses(response_list, trace_labels=None, title=None)`` from control/timeplot.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Combine individual time responses into multi-trace response.
+<<<
+COMMENT: >>>
+Ported from: control/timeplot.py, combine_time_responses
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
