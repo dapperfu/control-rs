@@ -219,6 +219,17 @@ impl StateSpace {
     /// Reference: python-control/control/statesp.py, _convert_to_statespace
     pub fn from_tf(tf: &TransferFunction) -> Result<StateSpace> {
         let (p, m) = (tf.noutputs(), tf.ninputs());
+        let nonproper = tf
+            .num
+            .iter()
+            .flatten()
+            .zip(tf.den.iter().flatten())
+            .any(|(n, d)| n.len() > d.len());
+        if nonproper {
+            return Err(Error::Value(
+                "transfer function is non-proper; can't convert to StateSpace system".into(),
+            ));
+        }
         let maxn = tf.num.iter().flatten().map(|v| v.len()).max().unwrap_or(1);
         let maxd = tf.den.iter().flatten().map(|v| v.len()).max().unwrap_or(1);
         let mut out = if maxn == 1 && maxd == 1 {
