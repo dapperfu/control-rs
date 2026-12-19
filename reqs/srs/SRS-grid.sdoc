@@ -1,0 +1,78 @@
+[DOCUMENT]
+TITLE: SRS grid: port of python-control control/grid.py
+
+[REQUIREMENT]
+UID: SRS-GRID-001
+TITLE: FormatterDMS
+STATEMENT: >>>
+control_rs::grid SHALL provide struct/trait FormatterDMS, a 1:1 port of python-control class ``FormatterDMS`` from control/grid.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Transforms angle ticks to damping ratios.
+<<<
+COMMENT: >>>
+Ported from: control/grid.py, FormatterDMS
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-GRID-002
+TITLE: ModifiedExtremeFinderCycle
+STATEMENT: >>>
+control_rs::grid SHALL provide struct/trait ModifiedExtremeFinderCycle, a 1:1 port of python-control class ``ModifiedExtremeFinderCycle`` from control/grid.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Changed to allow only left hand-side polar grid.
+<<<
+COMMENT: >>>
+Ported from: control/grid.py, ModifiedExtremeFinderCycle
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-GRID-003
+TITLE: sgrid
+STATEMENT: >>>
+control_rs::grid SHALL provide sgrid, a 1:1 port of python-control function ``sgrid(subplot=(1, 1, 1), scaling=None)`` from control/grid.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/grid.py, sgrid
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-GRID-004
+TITLE: nogrid
+STATEMENT: >>>
+control_rs::grid SHALL provide nogrid, a 1:1 port of python-control function ``nogrid(dt=None, ax=None, scaling=None)`` from control/grid.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/grid.py, nogrid
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-GRID-005
+TITLE: zgrid
+STATEMENT: >>>
+control_rs::grid SHALL provide zgrid, a 1:1 port of python-control function ``zgrid(zetas=None, wns=None, ax=None, scaling=None)`` from control/grid.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Draws discrete damping and frequency grid
+<<<
+COMMENT: >>>
+Ported from: control/grid.py, zgrid
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
