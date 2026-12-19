@@ -1,0 +1,70 @@
+[DOCUMENT]
+TITLE: SRS flatsys/flatsys: port of python-control control/flatsys/flatsys.py
+
+[REQUIREMENT]
+UID: SRS-FLATSYS-FLATSYS-001
+TITLE: FlatSystem
+STATEMENT: >>>
+control_rs::flatsys::flatsys SHALL provide struct/trait FlatSystem, a 1:1 port of python-control class ``FlatSystem`` from control/flatsys/flatsys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Base class for representing a differentially flat system.
+<<<
+COMMENT: >>>
+Ported from: control/flatsys/flatsys.py, FlatSystem
+Reference (unverified, SSS-PROC-003): M. J. van Nieuwstadt, Trajectory Generation for Nonlinear Control Systems, PhD thesis, California Institute of Technology, 1997
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-FLATSYS-FLATSYS-002
+TITLE: flatsys
+STATEMENT: >>>
+control_rs::flatsys::flatsys SHALL provide flatsys, a 1:1 port of python-control function ``flatsys(*args, updfcn=None, outfcn=None, **kwargs)`` from control/flatsys/flatsys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: flatsys(forward, reverse[, updfcn, outfcn])     flatsys(linsys)
+<<<
+COMMENT: >>>
+Ported from: control/flatsys/flatsys.py, flatsys
+Reference (unverified, SSS-PROC-003): M. J. van Nieuwstadt, Trajectory Generation for Nonlinear Control Systems, PhD thesis, California Institute of Technology, 1997
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-FLATSYS-FLATSYS-003
+TITLE: point_to_point
+STATEMENT: >>>
+control_rs::flatsys::flatsys SHALL provide point_to_point, a 1:1 port of python-control function ``point_to_point(sys, timepts, initial_state=0, initial_input=0, final_state=0, final_input=0, initial_time=0, integral_cost=None, basis=None, trajectory_constraints=None, initial_guess=None, params=None, **kwargs)`` from control/flatsys/flatsys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Compute trajectory between an initial and final conditions.
+<<<
+COMMENT: >>>
+Ported from: control/flatsys/flatsys.py, point_to_point
+Reference (unverified, SSS-PROC-003): M. J. van Nieuwstadt, Trajectory Generation for Nonlinear Control Systems, PhD thesis, California Institute of Technology, 1997
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-FLATSYS-FLATSYS-004
+TITLE: solve_flat_optimal
+STATEMENT: >>>
+control_rs::flatsys::flatsys SHALL provide solve_flat_optimal, a 1:1 port of python-control function ``solve_flat_optimal(sys, timepts, initial_state=0, initial_input=0, integral_cost=None, basis=None, terminal_cost=None, trajectory_constraints=None, initial_guess=None, params=None, **kwargs)`` from control/flatsys/flatsys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Compute trajectory between an initial and final conditions.
+<<<
+COMMENT: >>>
+Ported from: control/flatsys/flatsys.py, solve_flat_optimal
+Reference (unverified, SSS-PROC-003): M. J. van Nieuwstadt, Trajectory Generation for Nonlinear Control Systems, PhD thesis, California Institute of Technology, 1997
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
