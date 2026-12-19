@@ -47,43 +47,38 @@ fn interp(x: &[f64], y: &[f64], t: f64) -> f64 {
         }
         return s;
     }
-    // not-a-knot cubic spline: solve for second derivatives M
+    // not-a-knot cubic spline: solve for second derivatives M. Rows are
+    // stored as (sub, diag, sup, rhs); the two end rows have one entry
+    // outside the band, eliminated with the neighbouring row, then the
+    // Thomas algorithm solves the tridiagonal system in O(n).
     let h: Vec<f64> = (0..n - 1).map(|i| x[i + 1] - x[i]).collect();
-    let mut a = vec![vec![0.0; n]; n];
-    let mut r = vec![vec![0.0]; n];
-    a[0][0] = h[1];
-    a[0][1] = -(h[0] + h[1]);
-    a[0][2] = h[0];
-    a[n - 1][n - 3] = h[n - 2];
-    a[n - 1][n - 2] = -(h[n - 3] + h[n - 2]);
-    a[n - 1][n - 1] = h[n - 3];
+    let mut sub = vec![0.0; n];
+    let mut dia = vec![0.0; n];
+    let mut sup = vec![0.0; n];
+    let mut rhs = vec![0.0; n];
     for i in 1..n - 1 {
-        a[i][i - 1] = h[i - 1];
-        a[i][i] = 2.0 * (h[i - 1] + h[i]);
-        a[i][i + 1] = h[i];
-        r[i][0] = 6.0 * ((y[i + 1] - y[i]) / h[i] - (y[i] - y[i - 1]) / h[i - 1]);
+        sub[i] = h[i - 1];
+        dia[i] = 2.0 * (h[i - 1] + h[i]);
+        sup[i] = h[i];
+        rhs[i] = 6.0 * ((y[i + 1] - y[i]) / h[i] - (y[i] - y[i - 1]) / h[i - 1]);
     }
-    // The not-a-knot rows have one entry outside the tridiagonal band;
-    // eliminate it with the neighbouring row, then solve by the Thomas
-    // algorithm (O(n) instead of a dense solve per evaluation).
-    let f0 = a[0][2] / a[1][2];
-    for j in 0..3 {
-        a[0][j] -= f0 * a[1][j];
-    }
-    r[0][0] -= f0 * r[1][0];
-    let fl = a[n - 1][n - 3] / a[n - 2][n - 3];
-    for j in n - 3..n {
-        a[n - 1][j] -= fl * a[n - 2][j];
-    }
-    r[n - 1][0] -= fl * r[n - 2][0];
+    // row 0: [h1, -(h0+h1), h0]; remove the h0 entry with row 1
+    let f0 = h[0] / sup[1];
+    dia[0] = h[1] - f0 * sub[1];
+    sup[0] = -(h[0] + h[1]) - f0 * dia[1];
+    rhs[0] = -f0 * rhs[1];
+    // row n-1: [h_{n-2}, -(h_{n-3}+h_{n-2}), h_{n-3}]; remove the first entry with row n-2
+    let fl = h[n - 2] / sub[n - 2];
+    sub[n - 1] = -(h[n - 3] + h[n - 2]) - fl * dia[n - 2];
+    dia[n - 1] = h[n - 3] - fl * sup[n - 2];
+    rhs[n - 1] = -fl * rhs[n - 2];
     let (mut cp, mut dp) = (vec![0.0; n], vec![0.0; n]);
-    cp[0] = a[0][1] / a[0][0];
-    dp[0] = r[0][0] / a[0][0];
+    cp[0] = sup[0] / dia[0];
+    dp[0] = rhs[0] / dia[0];
     for i in 1..n {
-        let sub = a[i][i - 1];
-        let den = a[i][i] - sub * cp[i - 1];
-        cp[i] = if i + 1 < n { a[i][i + 1] / den } else { 0.0 };
-        dp[i] = (r[i][0] - sub * dp[i - 1]) / den;
+        let den = dia[i] - sub[i] * cp[i - 1];
+        cp[i] = if i + 1 < n { sup[i] / den } else { 0.0 };
+        dp[i] = (rhs[i] - sub[i] * dp[i - 1]) / den;
     }
     let mut msol = vec![0.0; n];
     msol[n - 1] = dp[n - 1];
