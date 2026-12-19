@@ -735,11 +735,18 @@ pub fn root(fun: &dyn Fn(&[f64]) -> Vec<f64>, x0: &[f64]) -> OptimizeResult {
                 improved = true;
                 if step <= xtol * (norm(&x) + xtol) {
                     let rr = fnorm(&f);
+                    // a vanishing step at a nonzero residual is a least-squares
+                    // minimum, not a root (scipy hybr reports failure there)
+                    let ok = rr < 1e-8;
                     return OptimizeResult {
                         x,
                         fun: rr,
-                        success: true,
-                        message: "The solution converged.".into(),
+                        success: ok,
+                        message: if ok {
+                            "The solution converged.".into()
+                        } else {
+                            "The iteration is not making good progress.".into()
+                        },
                         nit,
                         nfev,
                     };

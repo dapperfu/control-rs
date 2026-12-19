@@ -904,3 +904,69 @@ fn test_signal_prefixing() {
     pre(&mut nl::nlsys_from_ss(&sys, &IoOptions::default()).unwrap());
     pre(&mut control_rs::flatsys::flatsys_from_ss(&sys, &IoOptions::default()).unwrap());
 }
+
+fn eqpt_dt(dt: Timebase) -> nl::NonlinearIOSystem {
+    nl::nlsys(
+        Some(nl::sysfn(|_t, x, u, _p| vec![x[0] / 2.0 + u[0], x[0] - x[1] * x[1] + u[1], x[1] - x[2]])),
+        Some(nl::sysfn(|_t, x, u, _p| vec![x[0], x[1] + u[1]])),
+        Params::new(),
+        &IoOptions { states: Some(3.into()), inputs: Some(2.into()), outputs: Some(2.into()), dt: Some(dt), ..Default::default() },
+    )
+    .unwrap()
+}
+
+/// test_find_eqpt (all parametrized cases; dx0/idx/ix are None in every case)
+#[test]
+fn test_find_eqpt() {
+    let r2 = 2f64.sqrt();
+    let (c, u, d) = (Timebase::Continuous, Timebase::Unspecified, Timebase::Discrete(1.0));
+    type Case = (Vec<f64>, Vec<f64>, Option<Vec<usize>>, Option<Vec<f64>>, Option<Vec<usize>>, Timebase, Option<(Vec<f64>, Vec<f64>)>);
+    let cases: Vec<Case> = vec![
+        (vec![0.0], vec![0.0], None, None, None, c, Some((vec![0.0; 3], vec![0.0; 2]))),
+        (vec![0.0], vec![0.0], None, None, None, u, Some((vec![0.0; 3], vec![0.0; 2]))),
+        (vec![0.9; 3], vec![-1.0, 0.0], None, None, None, c, Some((vec![2.0, r2, r2], vec![-1.0, 0.0]))),
+        (vec![0.9, -0.9, 0.9], vec![-1.0, 0.0], None, None, None, c, Some((vec![2.0, -r2, -r2], vec![-1.0, 0.0]))),
+        (vec![0.0], vec![0.0], None, None, None, d, Some((vec![0.0; 3], vec![0.0; 2]))),
+        (vec![0.0], vec![-1.0, 0.0], None, None, None, d, None),
+        (vec![0.0, -0.1, 0.0], vec![0.0, -0.25], None, None, None, d, Some((vec![0.0, -0.5, -0.25], vec![0.0, -0.25]))),
+        (vec![0.9; 3], vec![-0.9, 0.0], None, Some(vec![2.0, r2]), None, c, Some((vec![2.0, r2, r2], vec![-1.0, 0.0]))),
+        (vec![0.0], vec![0.0, -0.25], None, Some(vec![0.0, -0.75]), None, d, Some((vec![0.0, -0.5, -0.25], vec![0.0, -0.25]))),
+        (vec![0.9; 3], vec![-1.0, 0.0], Some(vec![0]), Some(vec![2.0, r2]), Some(vec![1]), c, Some((vec![2.0, r2, r2], vec![-1.0, 0.0]))),
+        (vec![0.0], vec![0.0, -0.22], Some(vec![0]), Some(vec![0.0, -0.75]), Some(vec![1]), d, Some((vec![0.0, -0.5, -0.25], vec![0.0, -0.25]))),
+    ];
+    for (k, (x0, u0, iu, y0, iy, dt, expect)) in cases.into_iter().enumerate() {
+        let sys = eqpt_dt(dt);
+        let op = nl::find_eqpt(&sys, &x0, Some(&u0), &nl::FindOperatingPointOptions {
+            outputs: y0,
+            input_indices: iu,
+            output_indices: iy,
+            ..Default::default()
+        })
+        .unwrap();
+        match expect {
+            None => {
+                assert!(op.states.is_none() && op.inputs.is_none(), "case {k}");
+            }
+            Some((xe, ue)) => {
+                // python: atol=1e-6
+                let x = op.states.unwrap();
+                let u = op.inputs.unwrap();
+                for (a, b) in x.iter().zip(&xe).chain(u.iter().zip(&ue)) {
+                    assert!((a - b).abs() < 1e-6, "case {k}: {x:?} {u:?}");
+                }
+            }
+        }
+    }
+}
+
+/// test_find_operating_point (default solver: no exact solution gives
+/// `None` states/inputs and an unsuccessful result; root_method selection
+/// is not exposed, see FindOperatingPointOptions)
+#[test]
+fn test_find_operating_point() {
+    let sys = eqpt_dt(Timebase::Discrete(1.0));
+    let op = nl::find_operating_point(&sys, &[0.0], Some(&[-1.0, 0.0]), &Default::default()).unwrap();
+    assert!(op.states.is_none());
+    assert!(op.inputs.is_none());
+    assert!(!op.result.success);
+}
