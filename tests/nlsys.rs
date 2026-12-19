@@ -335,3 +335,60 @@ fn test_input_output_response_time_response_data() {
     assert_eq!(d.nstates, 2);
     assert!(d.success);
 }
+
+/// nlsys_test.py::test_nlsys_params_str
+#[test]
+fn test_nlsys_params_str() {
+    let cases: [(&[&str], &str); 3] = [
+        (&[], "States (1): ['x[0]']\n\n"),
+        (&["a"], "States (1): ['x[0]']\nParameters: ['a']\n\n"),
+        (&["a", "b"], "States (1): ['x[0]']\nParameters: ['a', 'b']\n\n"),
+    ];
+    for (keys, expected) in cases {
+        let p: Params = keys.iter().map(|k| (k.to_string(), 1.0)).collect();
+        let s = nlsys(Some(sysfn(|_t, x, _u, _p| vec![-x[0]])), None, p, &IoOptions {
+            inputs: Some(SignalSpec::Count(1)),
+            outputs: Some(SignalSpec::Count(1)),
+            states: Some(SignalSpec::Count(1)),
+            ..Default::default()
+        })
+        .unwrap();
+        let out = s.to_str();
+        assert!(out.contains(expected), "{out:?}");
+    }
+}
+
+/// nlsys_test.py::test_nlsys_empty_io
+#[test]
+fn test_nlsys_empty_io() {
+    let sys = nlsys(Some(sysfn(|_t, x, _u, _p| x.iter().map(|v| -v).collect())), Some(sysfn(|_t, x, _u, _p| x[0..2].to_vec())), Params::new(), &IoOptions {
+        name: Some("no inputs".into()),
+        states: Some(SignalSpec::Count(3)),
+        inputs: Some(SignalSpec::Count(0)),
+        outputs: Some(SignalSpec::Count(2)),
+        ..Default::default()
+    })
+    .unwrap();
+    let p = sys.linearize(&[0.0; 3], &[], 0.0, None).unwrap();
+    assert_eq!((p.a.shape(), p.b.shape(), p.c.shape(), p.d.shape()), ((3, 3), (3, 0), (2, 3), (2, 0)));
+    let x = [1.0, 2.0, 3.0];
+    assert_eq!(sys.dynamics(0.0, &x, &[], None).unwrap(), vec![-1.0, -2.0, -3.0]);
+    assert_eq!(sys.output(0.0, &x, &[], None).unwrap(), vec![1.0, 2.0]);
+    let t = linalg::linspace(0.0, 1.0, 50);
+    let r = input_output_response(&sys, &t, &[], &x, &Default::default()).unwrap();
+    for i in 0..3 {
+        // python: atol=rtol=1e-3 (default integrator tolerances)
+        assert_close(r.states[i][49], x[i] * (-1f64).exp(), 1e-3, 1e-3, "x(1)");
+    }
+
+    let sys = nlsys(Some(sysfn(|_t, x, u, _p| x.iter().map(|v| -v + u[0]).collect())), None, Params::new(), &IoOptions {
+        name: Some("no outputs".into()),
+        states: Some(SignalSpec::Count(3)),
+        inputs: Some(SignalSpec::Count(1)),
+        outputs: Some(SignalSpec::Count(0)),
+        ..Default::default()
+    })
+    .unwrap();
+    let p = sys.linearize(&[0.0; 3], &[0.0], 0.0, None).unwrap();
+    assert_eq!((p.a.shape(), p.b.shape(), p.c.shape(), p.d.shape()), ((3, 3), (3, 1), (0, 3), (0, 1)));
+}
