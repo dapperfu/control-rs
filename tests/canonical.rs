@@ -371,3 +371,16 @@ fn test_modal_form_empty() {
     assert_eq!(out.a.nrows(), 0);
     assert_eq!((t.nrows(), t.ncols()), (0, 0));
 }
+
+#[test]
+fn test_observable_form_mimo() {
+    // python: tf([[[1], [1]]], [[[1, 2, 1], [1, 2, 1]]]), one output, two inputs
+    let sys = ssys(
+        m(&[&[-2., -1.], &[1., 0.]]),
+        m(&[&[1., 1.], &[0., 0.]]),
+        m(&[&[0., 1.]]),
+        m(&[&[0., 0.]]),
+        Timebase::Continuous,
+    );
+    assert!(matches!(canonical::observable_form(&sys), Err(Error::NotImplemented(_))));
+}
