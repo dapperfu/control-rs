@@ -259,7 +259,7 @@ fn check_vec(v: &[f64], n: usize, what: &str) -> Result<Vec<f64>> {
         l if l == n => Ok(v.to_vec()),
         1 => Ok(vec![v[0]; n]),
         0 => Ok(vec![0.0; n]),
-        _ => Err(Error::Value(format!("{what}: wrong shape; expected {n} entries"))),
+        _ => Err(Error::Value(format!("{what}: Wrong shape; expected {n} entries"))),
     }
 }
 

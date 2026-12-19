@@ -218,6 +218,20 @@ fn test_double_integrator() {
 }
 
 fn vehicle_flat() -> FlatSystem {
+    let (fwd, rev, upd) = vehicle_parts();
+    let names = |v: &[&str]| -> control_rs::iosys::SignalSpec { v.iter().map(|s| s.to_string()).collect::<Vec<_>>().into() };
+    flatsys(
+        fwd,
+        rev,
+        Some(upd),
+        Some(sysfn(|_t, x, _u, _p| x.to_vec())),
+        Params::new(),
+        &IoOptions { inputs: Some(names(&["v", "delta"])), outputs: Some(names(&["x", "y", "theta"])), states: Some(names(&["x", "y", "theta"])), ..Default::default() },
+    )
+    .unwrap()
+}
+
+fn vehicle_parts() -> (ForwardFn, ReverseFn, control_rs::nlsys::SysFn) {
     let b = 3.0;
     let fwd: ForwardFn = Arc::new(move |x, u, _p| {
         let thdot = (u[0] / b) * u[1].tan();
@@ -233,16 +247,7 @@ fn vehicle_flat() -> FlatSystem {
         (vec![z[0][0], z[1][0], th], vec![v, thdot_v.atan2(v * v / b)])
     });
     let upd = sysfn(move |_t, x, u, _p| vec![x[2].cos() * u[0], x[2].sin() * u[0], (u[0] / b) * u[1].tan()]);
-    let names = |v: &[&str]| -> control_rs::iosys::SignalSpec { v.iter().map(|s| s.to_string()).collect::<Vec<_>>().into() };
-    flatsys(
-        fwd,
-        rev,
-        Some(upd),
-        Some(sysfn(|_t, x, _u, _p| x.to_vec())),
-        Params::new(),
-        &IoOptions { inputs: Some(names(&["v", "delta"])), outputs: Some(names(&["x", "y", "theta"])), states: Some(names(&["x", "y", "theta"])), ..Default::default() },
-    )
-    .unwrap()
+    (fwd, rev, upd)
 }
 
 #[test]
@@ -265,5 +270,115 @@ fn test_kinematic_car() {
             continue;
         }
         check_simulation(car.as_ref(), &traj, tf, &x0, 1e-2, 1e-2);
+    }
+}
+
+#[test]
+fn test_basis_class() {
+    let t = control_rs::linalg::linspace(0.0, 1.0, 10);
+    let bases: Vec<Box<dyn BasisFamily>> = vec![
+        Box::new(PolyFamily::new(4, 1.0)),
+        Box::new(BezierFamily::new(4, 1.0)),
+        Box::new(BSplineFamily::new(&[0.0, 1.0], &[4], None, None).unwrap()),
+        Box::new(BSplineFamily::new(&[0.0, 1.0], &[4], None, Some(2)).unwrap()),
+        Box::new(BSplineFamily::new(&[0.0, 1.0], &[4, 3], Some(&[2, 1]), Some(2)).unwrap()),
+    ];
+    for b in bases {
+        let phi = |j: usize, var: Option<usize>| -> Vec<f64> { t.iter().map(|&ti| b.eval_deriv(j, 0, ti, var).unwrap()).collect() };
+        match b.nvars() {
+            None => {
+                for j in 0..b.n() {
+                    let mut c = vec![0.0; b.n()];
+                    c[j] = 1.0;
+                    assert_vec_close(&b.eval(&c, &t, None).unwrap()[0], &phi(j, None), 0.0, 1e-12, "eval");
+                }
+            }
+            Some(nv) => {
+                let mut offset = 0;
+                for i in 0..nv {
+                    for j in 0..b.var_ncoefs(i) {
+                        let mut c = vec![0.0; b.var_ncoefs(i)];
+                        c[j] = 1.0;
+                        assert_vec_close(&b.eval(&c, &t, Some(i)).unwrap()[0], &phi(j, Some(i)), 0.0, 1e-12, "eval var");
+                        let mut c = vec![0.0; b.n()];
+                        c[offset] = 1.0;
+                        assert_vec_close(&b.eval(&c, &t, None).unwrap()[i], &phi(j, Some(i)), 0.0, 1e-12, "eval all");
+                        offset += 1;
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn test_response() {
+    let sys = ss(mat(&[&[-1.0, 1.0], &[0.0, -2.0]]).unwrap(), mat(&[&[0.0], &[1.0]]).unwrap(), mat(&[&[1.0, 0.0]]).unwrap(), mat(&[&[0.0]]).unwrap(), &IoOptions::default()).unwrap();
+    let fsys: Arc<dyn Flat> = Arc::new(LinearFlatSystem::new(&sys, &IoOptions::default()).unwrap());
+    for (xf, uf, tf) in [([1.0, 0.0], [0.0], 2.0), ([0.0, 1.0], [0.0], 3.0), ([1.0, 1.0], [1.0], 4.0)] {
+        let traj = point_to_point(fsys.clone(), &[tf], &[0.0, 0.0], &[0.0], &xf, &uf, &FlatTrajectoryOptions { basis: Some(Arc::new(PolyFamily::new(6, 1.0))), ..Default::default() }).unwrap();
+        let t = control_rs::linalg::linspace(0.0, tf, 10);
+        let (x, u) = traj.eval(&t).unwrap();
+        let r = traj.response(&t).unwrap();
+        assert_vec_close(&r.time, &t, 0.0, 1e-12, "time");
+        assert_vec_close(&r.inputs[0], &u[0], 0.0, 1e-12, "u");
+        for i in 0..2 {
+            assert_vec_close(&r.states[i], &x[i], 0.0, 1e-12, "x");
+        }
+    }
+}
+
+#[test]
+fn test_point_to_point_errors() {
+    let sys = double_integrator();
+    let fsys: Arc<dyn Flat> = Arc::new(LinearFlatSystem::new(&sys, &IoOptions::default()).unwrap());
+    let (x0, u0, xf, uf) = ([1.0, 0.0], [0.0], [0.0, 0.0], [0.0]);
+    let t = control_rs::linalg::linspace(0.0, 10.0, 10);
+    let p2p = |x0: &[f64], u0: &[f64], xf: &[f64], uf: &[f64], o: &FlatTrajectoryOptions| point_to_point(fsys.clone(), &t, x0, u0, xf, uf, o);
+    let traj = p2p(&x0, &u0, &xf, &uf, &Default::default()).unwrap();
+    check_endpoints(&traj, 10.0, &x0, &u0, &xf, &uf, 1.5e-6);
+    let msg = |r: control_rs::Result<SystemTrajectory>| r.err().map(|e| e.message().to_string()).unwrap_or_default();
+    assert!(msg(p2p(&[0.0; 3], &u0, &xf, &uf, &Default::default())).contains("Initial state: Wrong shape"));
+    assert!(msg(p2p(&x0, &[0.0; 3], &xf, &uf, &Default::default())).contains("Initial input: Wrong shape"));
+    assert!(msg(p2p(&x0, &u0, &[0.0; 3], &uf, &Default::default())).contains("Final state: Wrong shape"));
+    assert!(msg(p2p(&x0, &u0, &xf, &[0.0; 3], &Default::default())).contains("Final input: Wrong shape"));
+    // constraint with no free coefficients: optimization not possible, still feasible
+    let wide = FlatTrajectoryOptions { basis: Some(Arc::new(PolyFamily::new(6, 1.0))), trajectory_constraints: vec![input_range_constraint(&sys, &[-100.0], &[100.0]).unwrap()], ..Default::default() };
+    let traj = p2p(&x0, &u0, &xf, &uf, &wide).unwrap();
+    check_endpoints(&traj, 10.0, &x0, &u0, &xf, &uf, 1.5e-6);
+    // too few time points for a cost
+    let cost = quadratic_cost(&sys, Some(&mat(&[&[1.0, 0.0], &[0.0, 1.0]]).unwrap()), Some(&mat(&[&[1.0]]).unwrap()), None, None).unwrap();
+    let few = FlatTrajectoryOptions { basis: Some(Arc::new(PolyFamily::new(10, 1.0))), integral_cost: Some(cost), ..Default::default() };
+    assert!(msg(point_to_point(fsys.clone(), &t[..2], &x0, &u0, &xf, &uf, &few)).contains("at least three time points"));
+    // infeasible constraint
+    let tight = FlatTrajectoryOptions { basis: Some(Arc::new(PolyFamily::new(8, 1.0))), trajectory_constraints: vec![input_range_constraint(&sys, &[-0.01], &[0.01]).unwrap()], ..Default::default() };
+    let traj = p2p(&x0, &u0, &xf, &uf, &tight).unwrap();
+    assert_eq!(traj.success, Some(false));
+}
+
+#[test]
+fn test_flat_default_output() {
+    let car = vehicle_flat();
+    let (fwd, rev, upd) = vehicle_parts();
+    let plain = flatsys(fwd, rev, Some(upd), None, Params::new(), &IoOptions { inputs: Some(2.into()), outputs: Some(2.into()), states: Some(3.into()), ..Default::default() }).unwrap();
+    let (x0, u0, xf, uf) = ([0.0, -2.0, 0.0], [10.0, 0.0], [100.0, 2.0, 0.0], [10.0, 0.0]);
+    let o = FlatTrajectoryOptions { basis: Some(Arc::new(PolyFamily::new(6, 1.0))), ..Default::default() };
+    let car = Arc::new(car);
+    let plain = Arc::new(plain);
+    let t1 = point_to_point(car.clone(), &[10.0], &x0, &u0, &xf, &uf, &o).unwrap();
+    let t2 = point_to_point(plain.clone(), &[10.0], &x0, &u0, &xf, &uf, &o).unwrap();
+    let t = control_rs::linalg::linspace(0.0, 10.0, 10);
+    let ((x1, u1), (x2, u2)) = (t1.eval(&t).unwrap(), t2.eval(&t).unwrap());
+    for i in 0..3 {
+        assert_vec_close(&x1[i], &x2[i], 0.0, 1e-9, "x");
+    }
+    for i in 0..2 {
+        assert_vec_close(&u1[i], &u2[i], 0.0, 1e-9, "u");
+    }
+    use control_rs::nlsys::{IoResponseOptions, input_output_response};
+    let r1 = input_output_response(car.as_ref(), &t, &u1, &x0, &IoResponseOptions::default()).unwrap();
+    let r2 = input_output_response(plain.as_ref(), &t, &u1, &x0, &IoResponseOptions::default()).unwrap();
+    for i in 0..2 {
+        assert_vec_close(&r1.outputs[i], &r2.outputs[i], 0.0, 1.5e-6, "y");
     }
 }
