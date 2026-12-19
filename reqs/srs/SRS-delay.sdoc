@@ -1,0 +1,18 @@
+[DOCUMENT]
+TITLE: SRS delay: port of python-control control/delay.py
+
+[REQUIREMENT]
+UID: SRS-DELAY-001
+TITLE: pade
+STATEMENT: >>>
+control_rs::delay SHALL provide pade, a 1:1 port of python-control function ``pade(T, n=1, numdeg=None)`` from control/delay.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Create a linear system that approximates a delay.
+<<<
+COMMENT: >>>
+Ported from: control/delay.py, pade
+Reference (unverified, SSS-PROC-003): Book: G. A. Baker, P. Graves-Morris, Pade Approximants, Cambridge University Press, 1996
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
