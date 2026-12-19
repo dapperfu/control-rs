@@ -94,7 +94,7 @@ pub struct MinimizeOptions {
 
 /// Purpose: Result of [`minimize`] / [`root`] (scipy `OptimizeResult`).
 /// Rationale: Plain struct with the fields python-control reads (`x`, `fun`, `success`, `message`, `nit`, `nfev`).
-/// Reference: Req: SRS-OPTIMAL-003, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-OPTIMAL-002, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/optimal.py, OptimalControlResult (scipy OptimizeResult base)
 #[derive(Debug, Clone, PartialEq)]
 pub struct OptimizeResult {
@@ -216,7 +216,7 @@ pub fn approx_jacobian(f: &dyn Fn(&[f64]) -> Vec<f64>, x: &[f64], f0: &[f64]) ->
 /// Rationale: python-control calls `minimize` with default method selection: BFGS when no constraints are given and SLSQP otherwise; both are reimplemented here with forward-difference derivatives as scipy uses when no `jac` is supplied.
 /// Assumptions: Problem sizes are small to moderate (dense linear algebra).
 /// Constraints: Iterates differ from scipy's Fortran SLSQP in rounding, so solutions agree to the solver tolerance, not bit-for-bit.
-/// Reference: Req: SRS-OPTIMAL-004, SRS-FLATSYS-FLATSYS-004, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-OPTIMAL-003, SRS-FLATSYS-FLATSYS-003, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/optimal.py, OptimalControlProblem.compute_trajectory (sp.optimize.minimize)
 /// Reference: D. Kraft, A software package for sequential quadratic programming, DFVLR-FB 88-28, 1988
 pub fn minimize(
@@ -665,7 +665,7 @@ fn slsqp(
 /// Purpose: Find a zero of a vector function (scipy `optimize.root`).
 /// Rationale: Levenberg-Marquardt with forward-difference Jacobian handles both square systems (as scipy's default `hybr`) and over/under-determined systems that `find_operating_point` can produce.
 /// Constraints: Convergence uses scipy's `xtol = 1.49012e-8` relative step test or a residual below `1e-12`.
-/// Reference: Req: SRS-NLSYS-006, SRS-NLSYS-010, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-005, SRS-NLSYS-009, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/nlsys.py, find_operating_point (scipy.optimize.root)
 pub fn root(fun: &dyn Fn(&[f64]) -> Vec<f64>, x0: &[f64]) -> OptimizeResult {
     let n = x0.len();
@@ -789,7 +789,7 @@ fn sorted_svd(a: &Mat<f64>) -> Result<(Mat<f64>, Vec<f64>, Mat<f64>)> {
 
 /// Purpose: Minimum-norm least-squares solution of `M a = z` (`numpy.linalg.lstsq(M, z, rcond=None)`).
 /// Rationale: SVD pseudo-inverse with numpy's cutoff `eps * max(m, n) * s_max`; also returns the numerical rank used by `point_to_point` to detect a too-small basis.
-/// Reference: Req: SRS-FLATSYS-FLATSYS-004, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-FLATSYS-FLATSYS-003, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/flatsys/flatsys.py, point_to_point (np.linalg.lstsq)
 pub fn lstsq(m: &Mat<f64>, z: &[f64]) -> Result<(Vec<f64>, usize)> {
     let (r, c) = (m.nrows(), m.ncols());
@@ -817,7 +817,7 @@ pub fn lstsq(m: &Mat<f64>, z: &[f64]) -> Result<(Vec<f64>, usize)> {
 
 /// Purpose: Orthonormal basis of the null space of `M` (`scipy.linalg.null_space`).
 /// Rationale: Right singular vectors whose singular value is below `eps * max(m, n) * s_max`, as scipy computes it.
-/// Reference: Req: SRS-FLATSYS-FLATSYS-004, SRS-FLATSYS-FLATSYS-005, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-FLATSYS-FLATSYS-003, SRS-FLATSYS-FLATSYS-004, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/flatsys/flatsys.py, point_to_point (sp.linalg.null_space)
 pub fn null_space(m: &Mat<f64>) -> Result<Mat<f64>> {
     let (r, c) = (m.nrows(), m.ncols());
