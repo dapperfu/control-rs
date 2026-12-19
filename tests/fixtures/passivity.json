@@ -1,0 +1,62 @@
+{
+ "ispassive_analytic_false": {
+  "expected": {
+   "value": false
+  },
+  "inputs": {
+   "sys": {
+    "A": [
+     [
+      -2.0
+     ]
+    ],
+    "B": [
+     [
+      1.0
+     ]
+    ],
+    "C": [
+     [
+      1.0
+     ]
+    ],
+    "D": [
+     [
+      -1.0
+     ]
+    ],
+    "dt": 0.0
+   }
+  }
+ },
+ "ispassive_analytic_true": {
+  "expected": {
+   "value": true
+  },
+  "inputs": {
+   "sys": {
+    "A": [
+     [
+      -2.0
+     ]
+    ],
+    "B": [
+     [
+      1.0
+     ]
+    ],
+    "C": [
+     [
+      1.0
+     ]
+    ],
+    "D": [
+     [
+      1.0
+     ]
+    ],
+    "dt": 0.0
+   }
+  }
+ }
+}
