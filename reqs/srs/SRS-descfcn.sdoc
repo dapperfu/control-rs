@@ -1,0 +1,130 @@
+[DOCUMENT]
+TITLE: SRS descfcn: port of python-control control/descfcn.py
+
+[REQUIREMENT]
+UID: SRS-DESCFCN-001
+TITLE: describing_function
+STATEMENT: >>>
+control_rs::descfcn SHALL provide describing_function, a 1:1 port of python-control function ``describing_function(F, A, num_points=100, zero_check=True, try_method=True)`` from control/descfcn.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Numerically compute describing function of a nonlinear function.
+<<<
+COMMENT: >>>
+Ported from: control/descfcn.py, describing_function
+Reference (unverified, SSS-PROC-003): Book: A. Gelb, W. E. Vander Velde, Multiple-Input Describing Functions and Nonlinear System Design, McGraw-Hill, 1968
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-DESCFCN-002
+TITLE: describing_function_plot
+STATEMENT: >>>
+control_rs::descfcn SHALL provide describing_function_plot, a 1:1 port of python-control function ``describing_function_plot(*sysdata, point_label='%5.2g @ %-5.2g', label=None, **kwargs)`` from control/descfcn.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: describing_function_plot(data, \*args, \*\*kwargs)
+<<<
+COMMENT: >>>
+Ported from: control/descfcn.py, describing_function_plot
+Reference (unverified, SSS-PROC-003): Book: A. Gelb, W. E. Vander Velde, Multiple-Input Describing Functions and Nonlinear System Design, McGraw-Hill, 1968
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-DESCFCN-003
+TITLE: describing_function_response
+STATEMENT: >>>
+control_rs::descfcn SHALL provide describing_function_response, a 1:1 port of python-control function ``describing_function_response(H, F, A, omega=None, refine=True, warn_nyquist=None, _check_kwargs=True, **kwargs)`` from control/descfcn.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Compute the describing function response of a system.
+<<<
+COMMENT: >>>
+Ported from: control/descfcn.py, describing_function_response
+Reference (unverified, SSS-PROC-003): Book: A. Gelb, W. E. Vander Velde, Multiple-Input Describing Functions and Nonlinear System Design, McGraw-Hill, 1968
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-DESCFCN-004
+TITLE: DescribingFunctionResponse
+STATEMENT: >>>
+control_rs::descfcn SHALL provide struct/trait DescribingFunctionResponse, a 1:1 port of python-control class ``DescribingFunctionResponse`` from control/descfcn.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Results of describing function analysis.
+<<<
+COMMENT: >>>
+Ported from: control/descfcn.py, DescribingFunctionResponse
+Reference (unverified, SSS-PROC-003): Book: A. Gelb, W. E. Vander Velde, Multiple-Input Describing Functions and Nonlinear System Design, McGraw-Hill, 1968
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-DESCFCN-005
+TITLE: DescribingFunctionNonlinearity
+STATEMENT: >>>
+control_rs::descfcn SHALL provide struct/trait DescribingFunctionNonlinearity, a 1:1 port of python-control class ``DescribingFunctionNonlinearity`` from control/descfcn.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Base class for nonlinear systems with a describing function.
+<<<
+COMMENT: >>>
+Ported from: control/descfcn.py, DescribingFunctionNonlinearity
+Reference (unverified, SSS-PROC-003): Book: A. Gelb, W. E. Vander Velde, Multiple-Input Describing Functions and Nonlinear System Design, McGraw-Hill, 1968
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-DESCFCN-006
+TITLE: friction_backlash_nonlinearity
+STATEMENT: >>>
+control_rs::descfcn SHALL provide struct/trait friction_backlash_nonlinearity, a 1:1 port of python-control class ``friction_backlash_nonlinearity`` from control/descfcn.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Backlash nonlinearity for describing function analysis.
+<<<
+COMMENT: >>>
+Ported from: control/descfcn.py, friction_backlash_nonlinearity
+Reference (unverified, SSS-PROC-003): Book: A. Gelb, W. E. Vander Velde, Multiple-Input Describing Functions and Nonlinear System Design, McGraw-Hill, 1968
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-DESCFCN-007
+TITLE: relay_hysteresis_nonlinearity
+STATEMENT: >>>
+control_rs::descfcn SHALL provide struct/trait relay_hysteresis_nonlinearity, a 1:1 port of python-control class ``relay_hysteresis_nonlinearity`` from control/descfcn.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Relay w/ hysteresis for describing function analysis.
+<<<
+COMMENT: >>>
+Ported from: control/descfcn.py, relay_hysteresis_nonlinearity
+Reference (unverified, SSS-PROC-003): Book: A. Gelb, W. E. Vander Velde, Multiple-Input Describing Functions and Nonlinear System Design, McGraw-Hill, 1968
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-DESCFCN-008
+TITLE: saturation_nonlinearity
+STATEMENT: >>>
+control_rs::descfcn SHALL provide struct/trait saturation_nonlinearity, a 1:1 port of python-control class ``saturation_nonlinearity`` from control/descfcn.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Saturation nonlinearity for describing function analysis.
+<<<
+COMMENT: >>>
+Ported from: control/descfcn.py, saturation_nonlinearity
+Reference (unverified, SSS-PROC-003): Book: A. Gelb, W. E. Vander Velde, Multiple-Input Describing Functions and Nonlinear System Design, McGraw-Hill, 1968
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
