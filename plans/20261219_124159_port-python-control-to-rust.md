@@ -40,7 +40,7 @@ benches/             criterion benches (TP-001); tools/bench_python.py, tools/be
 ## TODOs
 
 - [x] Save this plan to `plans/` and commit it
-- [ ] W0 Foundation: Cargo.toml, lib, error, exception, config, ctrlutil, linalg, iosys, lti, statesp, xferfcn, frdata, mateqn (SRS-CONFIG, EXCEPTION, CTRLUTIL, IOSYS, LTI, STATESP, XFERFCN, FRDATA, MATEQN)
+- [x] W0 Foundation: Cargo.toml, lib, error, exception, config, ctrlutil, linalg, iosys, lti, statesp, xferfcn, frdata, mateqn (SRS-CONFIG, EXCEPTION, CTRLUTIL, IOSYS, LTI, STATESP, XFERFCN, FRDATA, MATEQN)
 - [x] W0' Fixtures: tools/gen_fixtures.py + tests/fixtures/*.json (SSS-NUM-002) — parallel with W0
 - [ ] W1-A Algebra: bdalg, canonical, modelsimp, dtime, delay
 - [ ] W1-B Synthesis: statefbk, robust, passivity, sysnorm, stochsys
