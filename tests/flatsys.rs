@@ -188,9 +188,9 @@ fn check_simulation(sys: &dyn control_rs::nlsys::NlDynamics, traj: &SystemTrajec
     o.solve_ivp.rtol = 1e-9;
     o.solve_ivp.atol = 1e-11;
     let r = input_output_response(sys, &t, &ud, x0, &o).unwrap();
-    for i in 0..xd.len() {
-        for k in 0..t.len() {
-            assert!((r.states[i][k] - xd[i][k]).abs() <= atol + rtol * xd[i][k].abs(), "x[{i}][{k}] {} vs {}", r.states[i][k], xd[i][k]);
+    for (i, (got, want)) in r.states.iter().zip(&xd).enumerate() {
+        for (k, (g, w)) in got.iter().zip(want).enumerate() {
+            assert!((g - w).abs() <= atol + rtol * w.abs(), "x[{i}][{k}] {g} vs {w}");
         }
     }
 }
@@ -200,7 +200,8 @@ fn test_double_integrator() {
     let sys = ss(mat(&[&[-1.0, 1.0], &[0.0, -2.0]]).unwrap(), mat(&[&[0.0], &[1.0]]).unwrap(), mat(&[&[1.0, 0.0]]).unwrap(), mat(&[&[0.0]]).unwrap(), &IoOptions::default()).unwrap();
     let fsys: Arc<dyn Flat> = Arc::new(LinearFlatSystem::new(&sys, &IoOptions::default()).unwrap());
     let bs = || -> Arc<dyn BasisFamily> { Arc::new(BSplineFamily::new(&[0.0, 1.5, 3.0], &[4], None, None).unwrap()) };
-    let cases: Vec<(Vec<f64>, Vec<f64>, f64, Arc<dyn BasisFamily>)> = vec![
+    type Case = (Vec<f64>, Vec<f64>, f64, Arc<dyn BasisFamily>);
+    let cases: Vec<Case> = vec![
         (vec![1.0, 0.0], vec![0.0], 2.0, Arc::new(PolyFamily::new(6, 1.0))),
         (vec![0.0, 1.0], vec![0.0], 3.0, Arc::new(PolyFamily::new(6, 1.0))),
         (vec![0.0, 1.0], vec![0.0], 3.0, Arc::new(BezierFamily::new(6, 1.0))),
@@ -323,8 +324,8 @@ fn test_response() {
         let r = traj.response(&t).unwrap();
         assert_vec_close(&r.time, &t, 0.0, 1e-12, "time");
         assert_vec_close(&r.inputs[0], &u[0], 0.0, 1e-12, "u");
-        for i in 0..2 {
-            assert_vec_close(&r.states[i], &x[i], 0.0, 1e-12, "x");
+        for (got, want) in r.states.iter().zip(&x) {
+            assert_vec_close(got, want, 0.0, 1e-12, "x");
         }
     }
 }
