@@ -119,10 +119,10 @@ fn test_initial_phase() {
         let mut den = vec![0.0; n + 1];
         den[0] = 1.0;
         let sys: System = tf(&[1.0], &den).into();
-        let d = bode_data(&[sys.clone()], &Default::default()).unwrap();
+        let d = bode_data(std::slice::from_ref(&sys), &Default::default()).unwrap();
         assert!((d[0].phase[0][0][0] - def).abs() < 0.1, "default n={n}");
         let o = BodePlotOptions { initial_phase: ip, ..Default::default() };
-        let d = bode_data(&[sys.clone()], &o).unwrap();
+        let d = bode_data(std::slice::from_ref(&sys), &o).unwrap();
         assert!((d[0].phase[0][0][0] - exp).abs() < 0.1, "initial n={n} {ip:?}");
         if let Some(p) = ip {
             let o = BodePlotOptions { initial_phase: Some(p.to_radians()), deg: Some(false), ..Default::default() };
@@ -147,7 +147,7 @@ fn test_phase_wrap() {
     for (n, wrap, lo, hi) in cases {
         let mut den = vec![0.0; n + 1];
         den[0] = 1.0;
-        let o = BodePlotOptions { wrap_phase: Some(wrap.clone()), ..Default::default() };
+        let o = BodePlotOptions { wrap_phase: Some(wrap), ..Default::default() };
         let d = bode_data(&[tf(&[1.0], &den).into()], &o).unwrap();
         let p = &d[0].phase[0][0];
         assert!(p.iter().all(|x| *x >= lo - 1e-12 && *x <= hi + 1e-12), "n={n} {wrap:?}");
