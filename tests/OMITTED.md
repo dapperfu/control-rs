@@ -24,3 +24,9 @@ stochsys_test.py::test_lqe_call_format / test_estimator_errors (TypeError, tf in
 robust_test.py::TestAugw siso_almost_equal sub-block checks — covered by the augw fixture cases (exact A, B, C, D) in tests/robust.rs.
 passivity_test.py::test_oo_style — python method syntax (sys.ispassive()); covered by ispassive tests.
 sysnorm_test.py MATLAB comparisons — encoded in tests/fixtures/sysnorm.json and run for both slycot and scipy methods.
+nlsys_test.py::test_ICsystem_str, test_nlsys_params_str — python __str__/repr formatting of function objects; no Rust equivalent
+nlsys_test.py::test_lti_nlsys_response, test_nlsys_impulse — depend on timeresp step/impulse_response (W1-C); input_output_response itself is covered
+interconnect_test.py::test_summing_junction, test_summation_exceptions — summing_junction belongs to statesp (foundation tests)
+interconnect_test.py::test_interconnect_implicit(rss/tf parametrizations), test_interconnect_docstring, test_interconnect_doctest, test_interconnect_series/feedback/partial_feedback, test_interconnect_rewrite, test_string_inputoutput, test_linear_interconnect, test_interconnect_zero_input_one_output, test_interconnect_exceptions — represented by tests/nlsys.rs interconnect cases; python warning/isinstance checks and tf-based systems not ported
+optimal_test.py::test_discrete_lqr, test_mpc_iosystem_aircraft, test_mpc_iosystem_rename, test_optimal_logging, test_optimal_doc, test_ocp_argument_errors, test_oep_argument_errors, test_optimal_basis_simple, test_constraint_specification — slycot/logging/kwargs-error checks are python-only; slow doc examples omitted
+flatsys_test.py::(kinematic car, bspline and constraint variants), bspline_test.py::(remaining cases) — long nonlinear optimization examples not ported; core APIs covered in tests/flatsys.rs
