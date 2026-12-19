@@ -210,3 +210,105 @@ fn test_optimal_estimation_discrete() {
     assert!(res.success);
     assert_vec_close(&res.states[0], &y, 0.0, 1e-4, "xhat");
 }
+
+#[test]
+fn test_discrete_lqr() {
+    let a = mat(&[&[0.5403, -0.8415], &[0.8415, 0.5403]]).unwrap();
+    let b = mat(&[&[-0.4597], &[0.8415]]).unwrap();
+    let sys = ss(a.clone(), b.clone(), mat(&[&[1.0, 0.0]]).unwrap(), mat(&[&[0.0]]).unwrap(), &IoOptions::dt(Timebase::Discrete(1.0))).unwrap();
+    let r = Mat::from_fn(1, 1, |_, _| 1.0);
+    let (k, s, _) = control_rs::statefbk::dlqr(a.as_ref(), b.as_ref(), eye(2).as_ref(), r.as_ref(), None, &Default::default()).unwrap();
+    let integral = quadratic_cost(&sys, Some(&eye(2)), Some(&r), None, None).unwrap();
+    let terminal = quadratic_cost(&sys, Some(&s), None, None, None).unwrap();
+    // LQR closed-loop trajectory from x0 = (1, 1)
+    let time = [0.0, 1.0, 2.0, 3.0, 4.0];
+    let acl = &a - &b * &k;
+    let mut x = vec![mat(&[&[1.0], &[1.0]]).unwrap()];
+    for _ in 1..time.len() {
+        let nx = &acl * x.last().unwrap();
+        x.push(nx);
+    }
+    let lqr_u: Vec<f64> = x.iter().map(|xi| -(&k * xi)[(0, 0)]).collect();
+    let guess = InitialGuess { inputs: Some(vec![lqr_u.clone()]), states: None };
+    let ocp = Arc::new(
+        OptimalControlProblem::new(Arc::new(sys.clone()), &time, integral.clone(), OcpOptions { terminal_cost: Some(terminal.clone()), initial_guess: guess.clone(), ..Default::default() }).unwrap(),
+    );
+    let res1 = ocp.compute_trajectory(&[1.0, 1.0], None).unwrap();
+    // python: assert_almost_equal (decimal=7)
+    assert_vec_close(&res1.inputs[0], &lqr_u, 0.0, 1e-6, "u");
+    for i in 0..2 {
+        let xs: Vec<f64> = x.iter().map(|xi| xi[(i, 0)]).collect();
+        assert_vec_close(&res1.states[i], &xs, 0.0, 1e-6, "x");
+    }
+    // input constraint changes the answer
+    let cons = vec![TrajectoryConstraint::Linear { a: eye(3), lb: vec![-5.0, -5.0, -0.5], ub: vec![5.0, 5.0, 0.5] }];
+    let res2 = solve_optimal_trajectory(
+        Arc::new(sys),
+        &time,
+        &[1.0, 1.0],
+        integral,
+        OcpOptions { trajectory_constraints: cons, terminal_cost: Some(terminal), initial_guess: guess, ..Default::default() },
+    )
+    .unwrap();
+    assert!(res1.inputs[0].iter().zip(&res2.inputs[0]).any(|(p, q)| (p - q).abs() > 0.1));
+}
+
+#[test]
+fn test_optimal_basis_simple() {
+    use control_rs::flatsys::{BSplineFamily, BasisFamily, PolyFamily};
+    let sys = ss(mat(&[&[1.0, 1.0], &[0.0, 1.0]]).unwrap(), mat(&[&[1.0], &[0.5]]).unwrap(), eye(2), Mat::zeros(2, 1), &IoOptions::dt(Timebase::Discrete(1.0))).unwrap();
+    let cons = vec![TrajectoryConstraint::Linear { a: eye(3), lb: vec![-5.0, -5.0, -1.0], ub: vec![5.0, 5.0, 1.0] }];
+    let cost = quadratic_cost(&sys, Some(&eye(2)), Some(&eye(1)), None, None).unwrap();
+    let time = [0.0, 1.0, 2.0, 3.0, 4.0];
+    let bases: Vec<Arc<dyn BasisFamily>> = vec![
+        Arc::new(PolyFamily::new(4, 1.0)),
+        Arc::new(PolyFamily::new(6, 1.0)),
+        Arc::new(BezierFamily::new(4, 1.0)),
+        Arc::new(BSplineFamily::new(&[0.0, 4.0, 8.0], &[6], None, None).unwrap()),
+    ];
+    for basis in bases {
+        let solve = |guess: InitialGuess| {
+            solve_optimal_trajectory(
+                Arc::new(sys.clone()),
+                &time,
+                &[4.0, 0.0],
+                cost.clone(),
+                OcpOptions { trajectory_constraints: cons.clone(), terminal_cost: Some(cost.clone()), basis: Some(basis.clone()), initial_guess: guess, ..Default::default() },
+            )
+            .unwrap()
+        };
+        let res1 = solve(InitialGuess::default());
+        assert!(res1.success, "{}", res1.message);
+        assert!(res1.states[0].iter().chain(&res1.states[1]).all(|v| v.abs() < 5.0 + 1e-6));
+        assert!(res1.inputs[0].iter().all(|v| v.abs() < 1.0 + 1e-6));
+        let g: Vec<f64> = res1.inputs[0].iter().map(|v| 0.99 * v).collect();
+        let res2 = solve(InitialGuess { inputs: Some(vec![g]), states: None });
+        assert!(res2.success, "{}", res2.message);
+        for (p, q) in res2.inputs[0].iter().zip(&res1.inputs[0]) {
+            assert!((p - q).abs() <= 0.01 + 0.01 * q.abs(), "{p} vs {q}");
+        }
+    }
+}
+
+#[test]
+fn test_mpc_iosystem_rename() {
+    let sys = ss(mat(&[&[1.0, 1.0], &[0.0, 1.0]]).unwrap(), mat(&[&[0.0], &[1.0]]).unwrap(), eye(2), Mat::zeros(2, 1), &IoOptions::dt(Timebase::Discrete(1.0))).unwrap();
+    let cost = quadratic_cost(&sys, Some(&eye(2)), Some(&eye(1)), None, None).unwrap();
+    let timepts = [0.0, 1.0, 2.0, 3.0, 4.0];
+    let mpc = create_mpc_iosystem(Arc::new(sys.clone()), &timepts, cost.clone(), OcpOptions::default(), &IoOptions::default()).unwrap();
+    assert_eq!(mpc.input_labels(), sys.state_labels());
+    assert_eq!(mpc.output_labels(), sys.input_labels());
+    let states: Vec<String> = (0..5).map(|i| format!("x_[{i}]")).collect();
+    let o = IoOptions {
+        inputs: Some(vec!["x1".to_string(), "x2".to_string()].into()),
+        outputs: Some(vec!["u".to_string()].into()),
+        states: Some(states.clone().into()),
+        name: Some("mpc_relabeled".into()),
+        ..Default::default()
+    };
+    let m2 = create_mpc_iosystem(Arc::new(sys), &timepts, cost, OcpOptions::default(), &o).unwrap();
+    assert_eq!(m2.input_labels(), ["x1", "x2"]);
+    assert_eq!(m2.output_labels(), ["u"]);
+    assert_eq!(m2.state_labels(), states.as_slice());
+    assert_eq!(m2.name(), "mpc_relabeled");
+}
