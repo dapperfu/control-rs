@@ -5,7 +5,6 @@
 //! Rendering to SVG/PNG with `plotters` is available under the `plot`
 //! cargo feature ([`Figure::save_svg`], [`Figure::save_png`]).
 
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use crate::error::{Error, Result};
@@ -36,30 +35,40 @@ pub const RCPARAMS_DEFAULT: [(&str, &str); 6] = [
     ("ytick.labelsize", "small"),
 ];
 
-thread_local! {
-    static RCPARAMS: RefCell<BTreeMap<String, String>> = RefCell::new(default_rc());
+fn rc_from_config() -> BTreeMap<String, String> {
+    match crate::config::get("ctrlplot.rcParams") {
+        Some(serde_json::Value::Object(m)) => m
+            .into_iter()
+            .map(|(k, v)| (k, v.as_str().map_or_else(|| v.to_string(), str::to_string)))
+            .collect(),
+        _ => RCPARAMS_DEFAULT.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+    }
 }
 
-fn default_rc() -> BTreeMap<String, String> {
-    RCPARAMS_DEFAULT.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+fn rc_to_config(m: &BTreeMap<String, String>) {
+    let obj: serde_json::Map<String, serde_json::Value> =
+        m.iter().map(|(k, v)| (k.clone(), serde_json::Value::String(v.clone()))).collect();
+    let _ = crate::config::set_defaults("ctrlplot", &[("rcParams", serde_json::Value::Object(obj))]);
 }
 
-/// Purpose: Access the module-level `rcParams` dictionary used by all control plots.
-/// Rationale: Python exposes a mutable module dict; Rust returns a snapshot, mutated through [`set_rcParam`].
+/// Purpose: Access the `rcParams` dictionary used by all control plots.
+/// Rationale: Python aliases `config.defaults['ctrlplot.rcParams']`; Rust returns a snapshot of that config entry, mutated through [`set_rcParam`].
 /// Reference: Req: SRS-CTRLPLOT-005, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/ctrlplot.py, rcParams
 #[allow(non_snake_case)]
 pub fn rcParams() -> BTreeMap<String, String> {
-    RCPARAMS.with(|r| r.borrow().clone())
+    rc_from_config()
 }
 
 /// Purpose: Set one entry of the control-plot `rcParams` (python `ct.rcParams[key] = value`).
-/// Rationale: Rust cannot hand out a mutable global dict, so a setter is provided.
+/// Rationale: Rust cannot hand out a mutable global dict, so a setter writes the config entry.
 /// Reference: Req: SRS-CTRLPLOT-005, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/ctrlplot.py, rcParams
 #[allow(non_snake_case)]
 pub fn set_rcParam(key: &str, value: &str) {
-    RCPARAMS.with(|r| r.borrow_mut().insert(key.to_string(), value.to_string()));
+    let mut m = rc_from_config();
+    m.insert(key.to_string(), value.to_string());
+    rc_to_config(&m);
 }
 
 /// Purpose: Reset rcParams to default values for control plots.
@@ -68,12 +77,30 @@ pub fn set_rcParam(key: &str, value: &str) {
 /// Reference: python-control/control/ctrlplot.py, reset_rcParams
 #[allow(non_snake_case)]
 pub fn reset_rcParams() {
-    RCPARAMS.with(|r| {
-        let mut r = r.borrow_mut();
-        for (k, v) in RCPARAMS_DEFAULT {
-            r.insert(k.to_string(), v.to_string());
+    let mut m = rc_from_config();
+    for (k, v) in RCPARAMS_DEFAULT {
+        m.insert(k.to_string(), v.to_string());
+    }
+    rc_to_config(&m);
+}
+
+/// Convert a matplotlib colour name (`tab:blue`, `C0`, `b`, hex) to a hex/named colour string.
+pub fn color_to_hex(c: &str) -> String {
+    let tab = [
+        ("blue", 0), ("orange", 1), ("green", 2), ("red", 3), ("purple", 4), ("brown", 5), ("pink", 6),
+        ("gray", 7), ("grey", 7), ("olive", 8), ("cyan", 9),
+    ];
+    if let Some(name) = c.strip_prefix("tab:") {
+        if let Some((_, i)) = tab.iter().find(|(n, _)| *n == name) {
+            return COLOR_CYCLE[*i].to_string();
         }
-    });
+    }
+    if let Some(d) = c.strip_prefix('C') {
+        if let Ok(i) = d.parse::<usize>() {
+            return COLOR_CYCLE[i % COLOR_CYCLE.len()].to_string();
+        }
+    }
+    c.to_string()
 }
 
 // ---------------------------------------------------------------------------
@@ -241,6 +268,10 @@ pub struct Figure {
     pub suptitle: Option<String>,
     /// Horizontal centre of the title in figure coordinates.
     pub suptitle_x: f64,
+    /// Output colour offset for overlaid time plots (python `fig._output_offset`).
+    pub output_offset: usize,
+    /// Input colour offset for overlaid time plots (python `fig._input_offset`).
+    pub input_offset: usize,
 }
 
 impl Figure {
@@ -250,6 +281,8 @@ impl Figure {
             axes: vec![vec![Axes::default(); ncols]; nrows],
             suptitle: None,
             suptitle_x: 0.5,
+            output_offset: 0,
+            input_offset: 0,
         }
     }
     /// `(nrows, ncols)`.
