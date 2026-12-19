@@ -140,7 +140,25 @@ fn sys_ss(sys: &System) -> Result<StateSpace> {
 }
 
 fn matvec(m: &Mat<f64>, v: &[f64]) -> Vec<f64> {
-    (0..m.nrows()).map(|i| (0..m.ncols()).map(|j| m[(i, j)] * v[j]).sum()).collect()
+    // Column-major axpy order: contiguous access to the faer column storage.
+    let mut out = vec![0.0; m.nrows()];
+    for (j, &vj) in v.iter().enumerate().take(m.ncols()) {
+        if vj != 0.0 {
+            for (o, &a) in out.iter_mut().zip(m.col_as_slice(j)) {
+                *o += a * vj;
+            }
+        }
+    }
+    out
+}
+
+/// Purpose: Reuse the matrix-exponential discretization across the per-input traces of one step/impulse response.
+/// Rationale: Every trace uses the same `A`, `B` and time step, so the `expm` (the `O(n^3)` cost) is computed once instead of once per input.
+/// Reference: Req: SRS-TIMERESP-001, plans/20261219_124159_port-python-control-to-rust.md
+#[derive(Default)]
+struct DiscCache {
+    zoh: std::cell::RefCell<Option<(f64, Mat<f64>)>>,
+    foh: std::cell::RefCell<Option<(f64, Mat<f64>, Mat<f64>, Mat<f64>)>>,
 }
 
 fn allclose_scalar(v: &[f64], x: f64) -> bool {
@@ -181,6 +199,15 @@ fn interp_rows(t: &[f64], u: &[Vec<f64>], tq: &[f64]) -> Vec<Vec<f64>> {
 /// Reference: python-control/control/timeresp.py, forced_response
 /// Reference: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
 pub fn forced_response(sys: &System, timepts: Option<&[f64]>, opts: &ForcedResponseOptions) -> Result<TimeResponseData> {
+    forced_response_cached(sys, timepts, opts, &DiscCache::default())
+}
+
+fn forced_response_cached(
+    sys: &System,
+    timepts: Option<&[f64]>,
+    opts: &ForcedResponseOptions,
+    cache: &DiscCache,
+) -> Result<TimeResponseData> {
     let return_x = opts
         .return_states
         .unwrap_or_else(|| config::get_bool("forced_response.return_x").unwrap_or(false));
@@ -252,15 +279,21 @@ pub fn forced_response(sys: &System, timepts: Option<&[f64]>, opts: &ForcedRespo
     if !isdt {
         if n_steps > 1 {
             if u_all_zero {
-                let ead = expm((a * faer::Scale(dt)).as_ref())?;
+                let mut zc = cache.zoh.borrow_mut();
+                if zc.as_ref().is_none_or(|z| z.0 != dt) {
+                    *zc = Some((dt, expm((a * faer::Scale(dt)).as_ref())?));
+                }
+                let ead = &zc.as_ref().expect("cached").1;
                 for k in 1..n_steps {
                     let xp: Vec<f64> = (0..ns).map(|i| xout[i][k - 1]).collect();
-                    let xn = matvec(&ead, &xp);
+                    let xn = matvec(ead, &xp);
                     for i in 0..ns {
                         xout[i][k] = xn[i];
                     }
                 }
             } else {
+                let mut fc = cache.foh.borrow_mut();
+                if fc.as_ref().is_none_or(|f| f.0 != dt) {
                 let m = ns + 2 * ni;
                 let mut mm = Mat::<f64>::zeros(m, m);
                 for i in 0..ns {
@@ -278,11 +311,14 @@ pub fn forced_response(sys: &System, timepts: Option<&[f64]>, opts: &ForcedRespo
                 let ad = Mat::from_fn(ns, ns, |i, j| em[(i, j)]);
                 let bd1 = Mat::from_fn(ns, ni, |i, j| em[(i, ns + ni + j)]);
                 let bd0 = Mat::from_fn(ns, ni, |i, j| em[(i, ns + j)] - bd1[(i, j)]);
+                *fc = Some((dt, ad, bd0, bd1));
+                }
+                let (_, ad, bd0, bd1) = fc.as_ref().expect("cached");
                 for k in 1..n_steps {
                     let xp: Vec<f64> = (0..ns).map(|i| xout[i][k - 1]).collect();
-                    let a1 = matvec(&ad, &xp);
-                    let a2 = matvec(&bd0, &ucol(k - 1));
-                    let a3 = matvec(&bd1, &ucol(k));
+                    let a1 = matvec(ad, &xp);
+                    let a2 = matvec(bd0, &ucol(k - 1));
+                    let a3 = matvec(bd1, &ucol(k));
                     for i in 0..ns {
                         xout[i][k] = a1[i] + a2[i] + a3[i];
                     }
@@ -470,6 +506,7 @@ fn multi_trace_response(
     let mut tout = t.clone();
     let ssys = System::Ss(ss.clone());
     let ctime = !matches!(ss.dt(), Timebase::Discrete(_) | Timebase::DiscreteUnspecified);
+    let cache = DiscCache::default();
     for i in 0..ni {
         if opts.input_indices.is_some_and(|k| k != i) {
             continue;
@@ -492,7 +529,7 @@ fn multi_trace_response(
             }
             ArrayArg::Scalar(0.0)
         };
-        let r = forced_response(
+        let r = forced_response_cached(
             &ssys,
             Some(&t),
             &ForcedResponseOptions {
@@ -502,6 +539,7 @@ fn multi_trace_response(
                 params: opts.params.clone(),
                 ..Default::default()
             },
+            &cache,
         )?;
         tout = r.t.clone();
         let inp = if opts.input_indices.is_none() { i } else { 0 };
