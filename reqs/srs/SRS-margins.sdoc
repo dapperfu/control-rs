@@ -1,0 +1,66 @@
+[DOCUMENT]
+TITLE: SRS margins: port of python-control control/margins.py
+
+[REQUIREMENT]
+UID: SRS-MARGINS-001
+TITLE: stability_margins
+STATEMENT: >>>
+control_rs::margins SHALL provide stability_margins, a 1:1 port of python-control function ``stability_margins(sysdata, returnall=False, epsw=0.0, method='best')`` from control/margins.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Stability margins and associated crossover frequencies.
+<<<
+COMMENT: >>>
+Ported from: control/margins.py, stability_margins
+Reference (unverified, SSS-PROC-003): Paper: P. Seiler, A. Packard, P. Gahinet, An introduction to disk margins, IEEE Control Systems Magazine 40(5), 2020
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-MARGINS-002
+TITLE: phase_crossover_frequencies
+STATEMENT: >>>
+control_rs::margins SHALL provide phase_crossover_frequencies, a 1:1 port of python-control function ``phase_crossover_frequencies(sys)`` from control/margins.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Compute Nyquist plot real-axis crossover frequencies and gains.
+<<<
+COMMENT: >>>
+Ported from: control/margins.py, phase_crossover_frequencies
+Reference (unverified, SSS-PROC-003): Paper: P. Seiler, A. Packard, P. Gahinet, An introduction to disk margins, IEEE Control Systems Magazine 40(5), 2020
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-MARGINS-003
+TITLE: margin
+STATEMENT: >>>
+control_rs::margins SHALL provide margin, a 1:1 port of python-control function ``margin(*args)`` from control/margins.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: margin(sys)     margin(mag, phase, omega)
+<<<
+COMMENT: >>>
+Ported from: control/margins.py, margin
+Reference (unverified, SSS-PROC-003): Paper: P. Seiler, A. Packard, P. Gahinet, An introduction to disk margins, IEEE Control Systems Magazine 40(5), 2020
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-MARGINS-004
+TITLE: disk_margins
+STATEMENT: >>>
+control_rs::margins SHALL provide disk_margins, a 1:1 port of python-control function ``disk_margins(L, omega, skew=0.0, returnall=False)`` from control/margins.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Disk-based stability margins of loop transfer function.
+<<<
+COMMENT: >>>
+Ported from: control/margins.py, disk_margins
+Reference (unverified, SSS-PROC-003): Paper: P. Seiler, A. Packard, P. Gahinet, An introduction to disk margins, IEEE Control Systems Magazine 40(5), 2020
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
