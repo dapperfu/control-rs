@@ -122,7 +122,7 @@ impl TransferFunction {
         let mut num = vec![vec![vec![0.0; maxindex + 1]; nn]; nn];
         let mut order = vec![0usize; m];
         let mut nonproper = false;
-        'outer: for j in 0..m {
+        for j in 0..m {
             if poles[j].is_empty() {
                 den[(j, 0)] = 1.0;
                 for i in 0..p {
@@ -148,8 +148,10 @@ impl TransferFunction {
                     let np: Vec<f64> = poly(&nz).into_iter().map(|c| c * ps.k).collect();
                     if np.len() > mi + 1 {
                         if allow_nonproper {
+                            // python breaks only the output loop and keeps
+                            // building the remaining input denominators
                             nonproper = true;
-                            break 'outer;
+                            break;
                         }
                         return Err(Error::Value(format!(
                             "{}is not a proper transfer function. The degree of the numerators must not exceed the degree of the denominators.",

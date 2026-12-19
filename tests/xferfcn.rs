@@ -497,3 +497,433 @@ fn test_tf_factories() {
         .is_err()
     );
 }
+
+// ---- W2 port: remaining xferfcn_test.py::TestXferFcn methods ----
+
+type P3 = Vec<Vec<Vec<f64>>>;
+
+fn p3(v: &[&[&[f64]]]) -> P3 {
+    v.iter()
+        .map(|r| r.iter().map(|p| p.to_vec()).collect())
+        .collect()
+}
+
+fn mimo(n: &[&[&[f64]]], d: &[&[&[f64]]]) -> TransferFunction {
+    TransferFunction::new(p3(n), p3(d)).unwrap()
+}
+
+fn assert_coeffs(t: &TransferFunction, num: &P3, den: &P3, what: &str) {
+    for i in 0..num.len() {
+        for j in 0..num[i].len() {
+            assert_vec_close(&t.num[i][j], &num[i][j], RTOL, ATOL, what);
+            assert_vec_close(&t.den[i][j], &den[i][j], RTOL, ATOL, what);
+        }
+    }
+}
+
+const NUM1: &[&[&[f64]]] = &[
+    &[&[1., 2.], &[0., 3.], &[2., -1.]],
+    &[&[1.], &[4., 0.], &[1., -4., 3.]],
+];
+const DEN1: &[&[&[f64]]] = &[
+    &[&[-3., 2., 4.], &[1., 0., 0.], &[2., -1.]],
+    &[&[3., 0., 0.], &[2., -1., -1.], &[1.]],
+];
+const NUM2: &[&[&[f64]]] = &[
+    &[&[0., 0., -1.], &[2.], &[-1., -1.]],
+    &[&[1., 2.], &[-1., -2.], &[4.]],
+];
+const DEN2: &[&[&[f64]]] = &[
+    &[&[-1.], &[1., 2., 3.], &[-1., -1.]],
+    &[&[-4., -3., 2.], &[0., 1.], &[1., 0.]],
+];
+
+fn sys_a() -> TransferFunction {
+    siso(&[1., 3., 5.], &[1., 6., 2., -1.])
+}
+fn sys_b() -> TransferFunction {
+    siso(&[-1., 3.], &[1., 0., -1.])
+}
+
+#[test]
+fn test_reverse_sign() {
+    // test_reverse_sign_scalar / _siso / _mimo
+    let t = siso(&[2.], &[-3.]).neg().unwrap();
+    assert_eq!((t.num[0][0].clone(), t.den[0][0].clone()), (vec![-2.], vec![-3.]));
+    let t = sys_a().neg().unwrap();
+    assert_eq!(t.num[0][0], vec![-1., -3., -5.]);
+    assert_eq!(t.den[0][0], vec![1., 6., 2., -1.]);
+    let t = mimo(NUM1, DEN1).neg().unwrap();
+    let n3 = p3(&[
+        &[&[-1., -2.], &[-3.], &[-2., 1.]],
+        &[&[-1.], &[-4., 0.], &[-1., 4., -3.]],
+    ]);
+    assert_coeffs(&t, &n3, &mimo(NUM1, DEN1).den, "neg mimo");
+}
+
+#[test]
+fn test_add_sub_scalar_siso_mimo() {
+    // test_add_scalar / test_subtract_scalar
+    let (a, b) = (siso(&[1.], &[1.]), siso(&[2.], &[1.]));
+    assert_eq!((&a + &b).unwrap().num[0][0], vec![3.]);
+    assert_eq!((&a - &b).unwrap().num[0][0], vec![-1.]);
+    // test_add_siso / test_subtract_siso
+    let den = vec![1., 6., 1., -7., -2., 1.];
+    let r = (&sys_a() + &sys_b()).unwrap();
+    assert_vec_close(&r.num[0][0], &[20., 4., -8.], RTOL, ATOL, "add");
+    assert_vec_close(&r.den[0][0], &den, RTOL, ATOL, "add den");
+    let r = (&sys_a() - &sys_b()).unwrap();
+    assert_vec_close(&r.num[0][0], &[2., 6., -12., -10., -2.], RTOL, ATOL, "sub");
+    assert_vec_close(&r.den[0][0], &den, RTOL, ATOL, "sub den");
+    let r = (&sys_b() - &sys_a()).unwrap();
+    assert_vec_close(&r.num[0][0], &[-2., -6., 12., 10., 2.], RTOL, ATOL, "rsub");
+    // test_add_mimo
+    let r = (&mimo(NUM1, DEN1) + &mimo(NUM2, DEN2)).unwrap();
+    let n3 = p3(&[
+        &[&[3., -3., -6.], &[5., 6., 9.], &[-4., -2., 2.]],
+        &[&[3., 2., -3., 2.], &[-2., -3., 7., 2.], &[1., -4., 3., 4.]],
+    ]);
+    let d3 = p3(&[
+        &[&[3., -2., -4.], &[1., 2., 3., 0., 0.], &[-2., -1., 1.]],
+        &[&[-12., -9., 6., 0., 0.], &[2., -1., -1.], &[1., 0.]],
+    ]);
+    assert_coeffs(&r, &n3, &d3, "add mimo");
+    // test_subtract_mimo
+    let r = (&mimo(NUM1, DEN1) - &mimo(NUM2, DEN2)).unwrap();
+    let n3 = p3(&[
+        &[&[-3., 1., 2.], &[1., 6., 9.], &[0.]],
+        &[&[-3., -10., -3., 2.], &[2., 3., 1., -2.], &[1., -4., 3., -4.]],
+    ]);
+    let d3 = p3(&[
+        &[&[3., -2., -4.], &[1., 2., 3., 0., 0.], &[1.]],
+        &[&[-12., -9., 6., 0., 0.], &[2., -1., -1.], &[1., 0.]],
+    ]);
+    assert_coeffs(&r, &n3, &d3, "sub mimo");
+}
+
+#[test]
+fn test_multiply_divide() {
+    // test_multiply_scalar / test_divide_scalar
+    let r = (&siso(&[2.], &[1.]) * &siso(&[1.], &[4.])).unwrap();
+    assert_eq!((r.num[0][0].clone(), r.den[0][0].clone()), (vec![2.], vec![4.]));
+    let r = (&siso(&[3.], &[-4.]) / &siso(&[5.], &[2.])).unwrap();
+    assert_eq!((r.num[0][0].clone(), r.den[0][0].clone()), (vec![6.], vec![-20.]));
+    // test_multiply_siso
+    for r in [&sys_a() * &sys_b(), &sys_b() * &sys_a()] {
+        let r = r.unwrap();
+        assert_vec_close(&r.num[0][0], &[-1., 0., 4., 15.], RTOL, ATOL, "mul");
+        assert_vec_close(&r.den[0][0], &[1., 6., 1., -7., -2., 1.], RTOL, ATOL, "mul");
+    }
+    // test_divide_siso
+    let r = (&sys_a() / &sys_b()).unwrap();
+    assert_vec_close(&r.num[0][0], &[1., 3., 4., -3., -5.], RTOL, ATOL, "div");
+    assert_vec_close(&r.den[0][0], &[-1., -3., 16., 7., -3.], RTOL, ATOL, "div");
+    let r2 = (&sys_b() / &sys_a()).unwrap();
+    assert_eq!((r2.num, r2.den), (r.den, r.num));
+    // test_multiply_mimo
+    let n2: &[&[&[f64]]] = &[&[&[0., 1., 2.]], &[&[1., -5.]], &[&[-2., 1., 4.]]];
+    let d2: &[&[&[f64]]] = &[&[&[1., 0., 0., 0.]], &[&[-2., 1., 3.]], &[&[4., -1., -1., 0.]]];
+    let r = (&mimo(NUM1, DEN1) * &mimo(n2, d2)).unwrap();
+    let n3 = p3(&[
+        &[&[-24., 52., -14., 245., -490., -115., 467., -95., -56., 12., 0., 0., 0.]],
+        &[&[24., -132., 138., 345., -768., -106., 510., 41., -79., -69., -23., 17., 6., 0.]],
+    ]);
+    let d3 = p3(&[
+        &[&[48., -92., -84., 183., 44., -97., -2., 12., 0., 0., 0., 0., 0., 0.]],
+        &[&[-48., 60., 84., -81., -45., 21., 9., 0., 0., 0., 0., 0., 0.]],
+    ]);
+    assert_coeffs(&r, &n3, &d3, "mul mimo");
+}
+
+#[test]
+fn test_div() {
+    let s1 = TransferFunction::new(vec![vec![vec![1., 3., 5.]]], vec![vec![vec![1., 6., 2., -1.]]])
+        .unwrap()
+        .with_dt(Timebase::Unspecified);
+    let s2 = TransferFunction::siso(vec![-1., 3.], vec![1., 0., -1.], Timebase::DiscreteUnspecified)
+        .unwrap();
+    assert_eq!((&s1 / &s2).unwrap().dt(), Timebase::DiscreteUnspecified);
+    let s2 = s2.with_dt(Timebase::Discrete(0.5));
+    assert_eq!((&s1 / &s2).unwrap().dt(), Timebase::Discrete(0.5));
+    let s1 = s1.with_dt(Timebase::Discrete(0.1));
+    assert!(matches!(&s1 / &s2, Err(Error::Value(_))));
+}
+
+#[test]
+fn test_isstatic() {
+    let t = |n: P3, d: P3| TransferFunction::new(n, d).unwrap().isstatic();
+    let one = |x: f64| vec![vec![vec![x]]];
+    assert!(t(one(1.1), one(1.2)));
+    let nsm = p3(&[&[&[1.1], &[1.2]], &[&[1.2], &[0.8]]]);
+    let dsm = p3(&[&[&[1.9], &[1.2]], &[&[1.2], &[0.8]]]);
+    let ndm = p3(&[&[&[1.1, 0.9], &[1.2]], &[&[1.2], &[0.8]]]);
+    let ddm = p3(&[&[&[1.1, 0.7], &[0.2]], &[&[1.2], &[0.8]]]);
+    assert!(t(nsm.clone(), dsm.clone()));
+    assert!(!t(one(1.1), vec![vec![vec![2., 1.]]]));
+    assert!(!t(vec![vec![vec![1., 1.]]], vec![vec![vec![2., 1.]]]));
+    assert!(!t(vec![vec![vec![1., 1.]]], one(1.2)));
+    assert!(!t(nsm, ddm));
+    assert!(!t(ndm, dsm));
+}
+
+#[test]
+fn test_call_siso() {
+    // python atol=1e-3 (reference values are rounded); dt in {None, 0, 1e-3}
+    for (omega, resp) in [(1.0, c64::new(-0.5, -0.5)), (32.0, c64::new(0.002819593, -0.03062847))] {
+        let sys = sys_a();
+        let v = evalfr(&sys, c64::new(0., omega)).unwrap()[(0, 0)];
+        assert!((v - resp).norm() < 1e-3);
+        let sd = sys.sample(1e-3, SampleMethod::Zoh, None, None, true).unwrap();
+        let z = (c64::new(0., omega * 1e-3)).exp();
+        let v = evalfr(&sd, z).unwrap()[(0, 0)];
+        assert!((v - resp).norm() < 1e-3);
+    }
+}
+
+#[test]
+fn test_call_dtime() {
+    let sys = TransferFunction::siso(vec![1., 3., 5.], vec![1., 6., 2., -1.], Timebase::Discrete(0.1))
+        .unwrap();
+    let v = evalfr(&sys, c64::new(0., 1.)).unwrap()[(0, 0)];
+    assert!((v - c64::new(-0.5, -0.5)).norm() < 1e-6);
+}
+
+#[test]
+fn test_call_mimo() {
+    let r = evalfr(&mimo(NUM1, DEN1), c64::new(0., 2.)).unwrap();
+    let resp = [
+        [c64::new(0.147058823529412, 0.0882352941176471), c64::new(-0.75, 0.), c64::new(1., 0.)],
+        [
+            c64::new(-0.083333333333333, 0.),
+            c64::new(-0.188235294117647, -0.847058823529412),
+            c64::new(-1., -8.),
+        ],
+    ];
+    for i in 0..2 {
+        for j in 0..3 {
+            assert!((r[(i, j)] - resp[i][j]).norm() < 1e-6);
+        }
+    }
+}
+
+#[test]
+fn test_frequency_response_siso_mimo() {
+    let w = [0.1, 1., 10.];
+    let fr = sys_a().frequency_response(&w).unwrap();
+    // reference values given to ~1e-14 in python
+    assert_vec_close(
+        &fr.magnitude()[0][0],
+        &[4.63507337473906, 0.707106781186548, 0.0866592803995351],
+        1e-12,
+        1e-12,
+        "mag",
+    );
+    assert_vec_close(
+        &fr.phase()[0][0],
+        &[-2.89596891081488, -2.35619449019234, -1.32655885133871],
+        1e-12,
+        1e-12,
+        "phase",
+    );
+    assert_eq!(fr.omega, w.to_vec());
+    // test_freqresp_mimo: reference values rounded to 1e-6 (assert_array_almost_equal)
+    let fr = mimo(NUM1, DEN1).frequency_response(&w).unwrap();
+    let pi = std::f64::consts::PI;
+    let mag = [
+        [[0.49628709, 0.30714755, 0.03347381], [300., 3., 0.03], [1., 1., 1.]],
+        [
+            [33.333333, 0.33333333, 0.00333333],
+            [0.39028569, 1.26491106, 0.19875914],
+            [3.01663720, 4.47213595, 104.92378186],
+        ],
+    ];
+    let ph = [
+        [[3.7128711e-4, 0.18534794, 1.30770596], [-pi, -pi, -pi], [0., 0., 0.]],
+        [
+            [-pi, -pi, -pi],
+            [-1.66852323, -1.89254688, -1.62050658],
+            [-0.13298964, -1.10714871, -2.75046720],
+        ],
+    ];
+    let (m, p) = (fr.magnitude(), fr.phase());
+    for i in 0..2 {
+        for j in 0..3 {
+            assert_vec_close(&m[i][j], &mag[i][j], 0.0, 1e-6, "mimo mag");
+            assert_vec_close(&p[i][j], &ph[i][j], 0.0, 1e-6, "mimo phase");
+        }
+    }
+}
+
+#[test]
+fn test_pole_mimo_nonproper_and_double_cancelling() {
+    let sys2 = mimo(
+        &[&[&[1., 2., 3., 4.], &[1.]], &[&[1.], &[1.]]],
+        &[&[&[1., 2.], &[1., 3.]], &[&[1., 4., 4.], &[1., 9., 14.]]],
+    );
+    let p: Vec<f64> = sys2.poles().unwrap().iter().map(|z| z.re).collect();
+    assert_vec_close(&p, &[-2., -2., -7., -3., -2.], 1e-6, 1e-6, "poles");
+    let p = siso(&[1., 1.], &[1., 2., 1.]).poles().unwrap();
+    for z in p {
+        assert!((z - c64::new(-1., 0.)).norm() < 1e-6);
+    }
+}
+
+#[test]
+fn test_feedback_siso() {
+    let s1 = siso(&[-1., 4.], &[1., 3., 5.]);
+    let s2 = siso(&[2., 3., 0.], &[1., -3., 4., 0.]);
+    let r = s1.feedback(&s2, -1.0).unwrap();
+    assert_vec_close(&r.num[0][0], &[-1., 7., -16., 16., 0.], RTOL, ATOL, "fb");
+    assert_vec_close(&r.den[0][0], &[1., 0., -2., 2., 32., 0.], RTOL, ATOL, "fb");
+    let r = s1.feedback(&s2, 1.0).unwrap();
+    assert_vec_close(&r.num[0][0], &[-1., 7., -16., 16., 0.], RTOL, ATOL, "fb+");
+    assert_vec_close(&r.den[0][0], &[1., 0., 2., -8., 8., 0.], RTOL, ATOL, "fb+");
+}
+
+#[test]
+fn test_append() {
+    let tf1 = mimo(&[&[&[1.], &[1.]]], &[&[&[10., 1.], &[20., 1.]]]);
+    let tf2 = mimo(&[&[&[2.], &[2.]]], &[&[&[10., 1.], &[1., 1.]]]);
+    let tf3 = siso(&[100.], &[100., 1.]);
+    let e1 = mimo(
+        &[&[&[1.], &[1.], &[0.], &[0.]], &[&[0.], &[0.], &[2.], &[2.]]],
+        &[&[&[10., 1.], &[20., 1.], &[1.], &[1.]], &[&[1.], &[1.], &[10., 1.], &[1., 1.]]],
+    );
+    let a1 = tf1.append(&tf2).unwrap();
+    assert_coeffs(&a1, &e1.num, &e1.den, "append1");
+    let a2 = a1.append(&tf3).unwrap();
+    assert_eq!(a2.shape(), (3, 5));
+    assert_eq!(a2.num[2][4], vec![100.]);
+    assert_eq!(a2.den[2][4], vec![100., 1.]);
+    assert_eq!(a2.num[2][0], vec![0.]);
+}
+
+#[test]
+fn test_convert_to_transfer_function() {
+    use control_rs::linalg::mat;
+    let sys = StateSpace::new(
+        mat(&[&[1., -2.], &[-3., 4.]]).unwrap(),
+        mat(&[&[6., 5.], &[4., 3.]]).unwrap(),
+        mat(&[&[1., -2.], &[3., -4.], &[5., -6.]]).unwrap(),
+        mat(&[&[1., 0.], &[0., 1.], &[1., 0.]]).unwrap(),
+    )
+    .unwrap();
+    let t = TransferFunction::from_ss(&sys).unwrap();
+    let num: [[&[f64]; 2]; 3] = [
+        [&[1., -7., 10.], &[-1., 10.]],
+        [&[2., -8.], &[1., -2., -8.]],
+        [&[1., 1., -30.], &[7., -22.]],
+    ];
+    for i in 0..3 {
+        for j in 0..2 {
+            // eigenvalue based conversion: 1e-9
+            assert_vec_close(&strip(&t.num[i][j], 1e-10), num[i][j], 1e-9, 1e-9, "num");
+            assert_vec_close(&t.den[i][j], &[1., -5., -2.], 1e-9, 1e-9, "den");
+        }
+    }
+}
+
+#[test]
+fn test_minreal_1_2_3_4() {
+    let s = TransferFunction::s();
+    let sp = |k: f64| s.add_scalar(k).unwrap();
+    let s2 = s.mul(&s).unwrap();
+    let q = s2.add(&s).unwrap().add_scalar(1.0).unwrap();
+    let h = sp(1.0).mul(&sp(2.00000000001)).unwrap();
+    let h = TransferFunction::div(&TransferFunction::div(&h, &sp(2.0)).unwrap(), &q).unwrap();
+    let hm = h.minreal(None).unwrap();
+    assert_vec_close(&hm.num[0][0], &[1., 1.], 0.0, 1e-6, "minreal");
+    assert_vec_close(&hm.den[0][0], &[1., 1., 1.], 0.0, 1e-6, "minreal");
+    assert_eq!(hm.dt(), Timebase::Continuous);
+    // test_minreal_2
+    let g = TransferFunction::div(
+        &siso(&[6205.], &[1.]),
+        &s.mul(&s2.add(&(&s * 13.0).unwrap()).unwrap().add_scalar(1281.0).unwrap())
+            .unwrap(),
+    )
+    .unwrap();
+    let heq = g.feedback_scalar(1.0, -1.0).unwrap();
+    let h2 = TransferFunction::div(&heq, &TransferFunction::div(&siso(&[1.], &[1.]), &sp(5.0)).unwrap())
+        .unwrap()
+        .minreal(None)
+        .unwrap();
+    assert_vec_close(&h2.num[0][0], &[6205.], 0.0, 1e-6, "minreal2");
+    assert_vec_close(&h2.den[0][0], &[1., 8., 1241.], 0.0, 1e-6, "minreal2");
+    // test_minreal_3
+    let g = siso(&[1., 1.], &[1., 1.]).minreal(None).unwrap();
+    assert_vec_close(&g.num[0][0], &[1.], 0.0, 1e-6, "minreal3");
+    assert_vec_close(&g.den[0][0], &[1.], 0.0, 1e-6, "minreal3");
+    // test_minreal_4
+    let t = Timebase::Discrete(0.01);
+    let z = TransferFunction::siso(vec![1., 0.], vec![1.], t).unwrap();
+    let h = z
+        .add_scalar(-1.00000000001)
+        .unwrap()
+        .mul(&z.add_scalar(1.0000000001).unwrap())
+        .unwrap();
+    let h = TransferFunction::div(&h, &z.mul(&z).unwrap().add_scalar(-1.0).unwrap()).unwrap();
+    let hm = h.minreal(None).unwrap();
+    assert_vec_close(&hm.num[0][0], &[1.], 1e-7, 0.0, "minreal4");
+    assert_eq!(hm.dt(), t);
+}
+
+#[test]
+fn test_dcgain_cont_discr() {
+    let dc = |t: TransferFunction| t.dcgain().unwrap();
+    assert_close(dc(siso(&[6.], &[3.]))[(0, 0)], 2.0, RTOL, ATOL, "dc");
+    assert_close(dc(siso(&[6.], &[1., 3.]))[(0, 0)], 2.0, RTOL, ATOL, "dc");
+    assert_eq!(dc(siso(&[6.], &[1., 0.]))[(0, 0)], f64::INFINITY);
+    let s4 = mimo(
+        &[&[&[15.], &[21.], &[33.]], &[&[10.], &[14.], &[22.]]],
+        &[&[&[1., 3.], &[2., 3.], &[3., 3.]], &[&[1., 5.], &[2., 7.], &[3., 11.]]],
+    );
+    let g = dc(s4);
+    let ex = [[5., 7., 11.], [2., 2., 2.]];
+    for i in 0..2 {
+        for j in 0..3 {
+            assert_close(g[(i, j)], ex[i][j], RTOL, ATOL, "dc mimo");
+        }
+    }
+    let d = |n: &[f64], de: &[f64]| {
+        TransferFunction::siso(n.to_vec(), de.to_vec(), Timebase::DiscreteUnspecified).unwrap()
+    };
+    assert_close(dc(d(&[6.], &[3.]))[(0, 0)], 2.0, RTOL, ATOL, "dc d");
+    assert_eq!(dc(d(&[1.], &[1., -1.]))[(0, 0)], f64::INFINITY);
+    assert_close(dc(d(&[1., -1.], &[1.]))[(0, 0)], 0.0, RTOL, ATOL, "summer");
+}
+
+#[test]
+fn test_ss2tf() {
+    use control_rs::linalg::mat;
+    let t = control_rs::xferfcn::ss2tf_abcd(
+        mat(&[&[-4., -1.], &[-1., -4.]]).unwrap(),
+        mat(&[&[1.], &[3.]]).unwrap(),
+        mat(&[&[3., 1.]]).unwrap(),
+        mat(&[&[0.]]).unwrap(),
+        &IoOptions::default(),
+    )
+    .unwrap();
+    assert_vec_close(&strip(&t.num[0][0], 1e-10), &[6., 14.], 1e-9, 1e-9, "ss2tf");
+    assert_vec_close(&t.den[0][0], &[1., 8., 15.], 1e-9, 1e-9, "ss2tf");
+}
+
+#[test]
+fn test_class_constants_s_z() {
+    let s = TransferFunction::s();
+    let g = TransferFunction::div(
+        &s.add_scalar(1.0).unwrap(),
+        &s.mul(&s).unwrap().add(&(&s * 2.0).unwrap()).unwrap().add_scalar(1.0).unwrap(),
+    )
+    .unwrap();
+    assert_vec_close(&g.num[0][0], &[1., 1.], RTOL, ATOL, "s");
+    assert_vec_close(&g.den[0][0], &[1., 2., 1.], RTOL, ATOL, "s");
+    assert_eq!(g.dt(), Timebase::Continuous);
+    let z = TransferFunction::z();
+    let g = TransferFunction::div(
+        &z.add_scalar(1.0).unwrap(),
+        &z.mul(&z).unwrap().add(&(&z * 2.0).unwrap()).unwrap().add_scalar(1.0).unwrap(),
+    )
+    .unwrap();
+    assert_vec_close(&g.den[0][0], &[1., 2., 1.], RTOL, ATOL, "z");
+    assert_eq!(g.dt(), Timebase::DiscreteUnspecified);
+}

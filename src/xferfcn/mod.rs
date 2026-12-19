@@ -195,7 +195,13 @@ impl TransferFunction {
         x.iter()
             .map(|&s| {
                 Mat::from_fn(self.noutputs(), self.ninputs(), |i, j| {
-                    polyval(&self.num[i][j], s) / polyval(&self.den[i][j], s)
+                    let (n, d) = (polyval(&self.num[i][j], s), polyval(&self.den[i][j], s));
+                    if d == c64::new(0.0, 0.0) {
+                        // numpy semantics: x / 0j = (x.re / 0) + (x.im / 0) j
+                        c64::new(n.re / 0.0, n.im / 0.0)
+                    } else {
+                        n / d
+                    }
                 })
             })
             .collect()
