@@ -43,7 +43,7 @@ benches/             criterion benches (TP-001); tools/bench_python.py, tools/be
 - [x] W0 Foundation: Cargo.toml, lib, error, exception, config, ctrlutil, linalg, iosys, lti, statesp, xferfcn, frdata, mateqn (SRS-CONFIG, EXCEPTION, CTRLUTIL, IOSYS, LTI, STATESP, XFERFCN, FRDATA, MATEQN)
 - [x] W0' Fixtures: tools/gen_fixtures.py + tests/fixtures/*.json (SSS-NUM-002) — parallel with W0
 - [x] W1-A Algebra: bdalg, canonical, modelsimp, dtime, delay
-- [ ] W1-B Synthesis: statefbk, robust, passivity, sysnorm, stochsys
+- [x] W1-B Synthesis: statefbk, robust, passivity, sysnorm, stochsys
 - [x] W1-C Time domain: timeresp, timeplot, ctrlplot, phaseplot, ode
 - [ ] W1-D Frequency domain: freqplot, margins, nichols, descfcn, grid, pzmap, rlocus, sisotool
 - [ ] W1-E Nonlinear: nlsys (InterconnectedSystem, interconnect), optimize, optimal, flatsys/*
