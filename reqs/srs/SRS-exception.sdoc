@@ -1,0 +1,146 @@
+[DOCUMENT]
+TITLE: SRS exception: port of python-control control/exception.py
+
+[REQUIREMENT]
+UID: SRS-EXCEPTION-001
+TITLE: ControlSlycot
+STATEMENT: >>>
+control_rs::exception SHALL provide struct/trait ControlSlycot, a 1:1 port of python-control class ``ControlSlycot`` from control/exception.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Slycot import failed.
+<<<
+COMMENT: >>>
+Ported from: control/exception.py, ControlSlycot
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-EXCEPTION-002
+TITLE: ControlDimension
+STATEMENT: >>>
+control_rs::exception SHALL provide struct/trait ControlDimension, a 1:1 port of python-control class ``ControlDimension`` from control/exception.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Raised when dimensions of system objects are not correct.
+<<<
+COMMENT: >>>
+Ported from: control/exception.py, ControlDimension
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-EXCEPTION-003
+TITLE: ControlArgument
+STATEMENT: >>>
+control_rs::exception SHALL provide struct/trait ControlArgument, a 1:1 port of python-control class ``ControlArgument`` from control/exception.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Raised when arguments to a function are not correct.
+<<<
+COMMENT: >>>
+Ported from: control/exception.py, ControlArgument
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-EXCEPTION-004
+TITLE: ControlIndexError
+STATEMENT: >>>
+control_rs::exception SHALL provide struct/trait ControlIndexError, a 1:1 port of python-control class ``ControlIndexError`` from control/exception.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Raised when arguments to an indexed object are not correct.
+<<<
+COMMENT: >>>
+Ported from: control/exception.py, ControlIndexError
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-EXCEPTION-005
+TITLE: ControlMIMONotImplemented
+STATEMENT: >>>
+control_rs::exception SHALL provide struct/trait ControlMIMONotImplemented, a 1:1 port of python-control class ``ControlMIMONotImplemented`` from control/exception.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Function is not currently implemented for MIMO systems.
+<<<
+COMMENT: >>>
+Ported from: control/exception.py, ControlMIMONotImplemented
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-EXCEPTION-006
+TITLE: ControlNotImplemented
+STATEMENT: >>>
+control_rs::exception SHALL provide struct/trait ControlNotImplemented, a 1:1 port of python-control class ``ControlNotImplemented`` from control/exception.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Functionality is not yet implemented.
+<<<
+COMMENT: >>>
+Ported from: control/exception.py, ControlNotImplemented
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-EXCEPTION-007
+TITLE: slycot_check
+STATEMENT: >>>
+control_rs::exception SHALL provide slycot_check, a 1:1 port of python-control function ``slycot_check()`` from control/exception.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Return True if Slycot is installed, otherwise False.
+<<<
+COMMENT: >>>
+Ported from: control/exception.py, slycot_check
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-EXCEPTION-008
+TITLE: pandas_check
+STATEMENT: >>>
+control_rs::exception SHALL provide pandas_check, a 1:1 port of python-control function ``pandas_check()`` from control/exception.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Return True if pandas is installed, otherwise False.
+<<<
+COMMENT: >>>
+Ported from: control/exception.py, pandas_check
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-EXCEPTION-009
+TITLE: cvxopt_check
+STATEMENT: >>>
+control_rs::exception SHALL provide cvxopt_check, a 1:1 port of python-control function ``cvxopt_check()`` from control/exception.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Return True if cvxopt is installed, otherwise False.
+<<<
+COMMENT: >>>
+Ported from: control/exception.py, cvxopt_check
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
