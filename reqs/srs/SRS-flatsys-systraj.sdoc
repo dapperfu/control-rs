@@ -1,0 +1,19 @@
+[DOCUMENT]
+TITLE: SRS flatsys/systraj: port of python-control control/flatsys/systraj.py
+
+[REQUIREMENT]
+UID: SRS-FLATSYS-SYSTRAJ-001
+TITLE: SystemTrajectory
+STATEMENT: >>>
+control_rs::flatsys::systraj SHALL provide struct/trait SystemTrajectory, a 1:1 port of python-control class ``SystemTrajectory`` from control/flatsys/systraj.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Trajectory for a differentially flat system.
+<<<
+COMMENT: >>>
+Ported from: control/flatsys/systraj.py, SystemTrajectory
+Reference (unverified, SSS-PROC-003): M. J. van Nieuwstadt, Trajectory Generation for Nonlinear Control Systems, PhD thesis, California Institute of Technology, 1997
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
