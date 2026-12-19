@@ -165,3 +165,105 @@ fn test_bspline_errors_and_multivar() {
     }
     assert!(BezierFamily::new(4, 1.0).eval_deriv(4, 0, 0.1, None).is_err());
 }
+
+fn check_endpoints(traj: &SystemTrajectory, tf: f64, x0: &[f64], u0: &[f64], xf: &[f64], uf: &[f64], tol: f64) {
+    let (x, u) = traj.eval(&[0.0, tf]).unwrap();
+    for i in 0..x0.len() {
+        assert_close(x[i][0], x0[i], 0.0, tol, "x0");
+        assert_close(x[i][1], xf[i], 0.0, tol, "xf");
+    }
+    for i in 0..u0.len() {
+        assert_close(u[i][0], u0[i], 0.0, tol, "u0");
+        assert_close(u[i][1], uf[i], 0.0, tol, "uf");
+    }
+}
+
+/// Simulate the system with the trajectory's inputs and compare the states.
+fn check_simulation(sys: &dyn control_rs::nlsys::NlDynamics, traj: &SystemTrajectory, tf: f64, x0: &[f64], atol: f64, rtol: f64) {
+    use control_rs::nlsys::{IoResponseOptions, input_output_response};
+    let t = control_rs::linalg::linspace(0.0, tf, 100);
+    let (xd, ud) = traj.eval(&t).unwrap();
+    let mut o = IoResponseOptions::default();
+    o.solve_ivp.rtol = 1e-9;
+    o.solve_ivp.atol = 1e-11;
+    let r = input_output_response(sys, &t, &ud, x0, &o).unwrap();
+    for i in 0..xd.len() {
+        for k in 0..t.len() {
+            assert!((r.states[i][k] - xd[i][k]).abs() <= atol + rtol * xd[i][k].abs(), "x[{i}][{k}] {} vs {}", r.states[i][k], xd[i][k]);
+        }
+    }
+}
+
+#[test]
+fn test_double_integrator() {
+    let sys = ss(mat(&[&[-1.0, 1.0], &[0.0, -2.0]]).unwrap(), mat(&[&[0.0], &[1.0]]).unwrap(), mat(&[&[1.0, 0.0]]).unwrap(), mat(&[&[0.0]]).unwrap(), &IoOptions::default()).unwrap();
+    let fsys: Arc<dyn Flat> = Arc::new(LinearFlatSystem::new(&sys, &IoOptions::default()).unwrap());
+    let bs = || -> Arc<dyn BasisFamily> { Arc::new(BSplineFamily::new(&[0.0, 1.5, 3.0], &[4], None, None).unwrap()) };
+    let cases: Vec<(Vec<f64>, Vec<f64>, f64, Arc<dyn BasisFamily>)> = vec![
+        (vec![1.0, 0.0], vec![0.0], 2.0, Arc::new(PolyFamily::new(6, 1.0))),
+        (vec![0.0, 1.0], vec![0.0], 3.0, Arc::new(PolyFamily::new(6, 1.0))),
+        (vec![0.0, 1.0], vec![0.0], 3.0, Arc::new(BezierFamily::new(6, 1.0))),
+        (vec![0.0, 1.0], vec![0.0], 3.0, bs()),
+        (vec![1.0, 1.0], vec![1.0], 4.0, Arc::new(PolyFamily::new(6, 1.0))),
+        (vec![1.0, 1.0], vec![1.0], 4.0, Arc::new(BezierFamily::new(6, 1.0))),
+        (vec![1.0, 1.0], vec![1.0], 4.0, bs()),
+    ];
+    for (xf, uf, tf, basis) in cases {
+        let traj = point_to_point(fsys.clone(), &[tf], &[0.0, 0.0], &[0.0], &xf, &uf, &FlatTrajectoryOptions { basis: Some(basis), ..Default::default() }).unwrap();
+        // python: assert_array_almost_equal (decimal=6)
+        check_endpoints(&traj, tf, &[0.0, 0.0], &[0.0], &xf, &uf, 1.5e-6);
+        // python: decimal=3 against forced_response
+        check_simulation(&sys, &traj, tf, &[0.0, 0.0], 1.5e-3, 0.0);
+    }
+}
+
+fn vehicle_flat() -> FlatSystem {
+    let b = 3.0;
+    let fwd: ForwardFn = Arc::new(move |x, u, _p| {
+        let thdot = (u[0] / b) * u[1].tan();
+        vec![
+            vec![x[0], u[0] * x[2].cos(), -u[0] * thdot * x[2].sin()],
+            vec![x[1], u[0] * x[2].sin(), u[0] * thdot * x[2].cos()],
+        ]
+    });
+    let rev: ReverseFn = Arc::new(move |z, _p| {
+        let th = z[1][1].atan2(z[0][1]);
+        let v = z[0][1] * th.cos() + z[1][1] * th.sin();
+        let thdot_v = z[1][2] * th.cos() - z[0][2] * th.sin();
+        (vec![z[0][0], z[1][0], th], vec![v, thdot_v.atan2(v * v / b)])
+    });
+    let upd = sysfn(move |_t, x, u, _p| vec![x[2].cos() * u[0], x[2].sin() * u[0], (u[0] / b) * u[1].tan()]);
+    let names = |v: &[&str]| -> control_rs::iosys::SignalSpec { v.iter().map(|s| s.to_string()).collect::<Vec<_>>().into() };
+    flatsys(
+        fwd,
+        rev,
+        Some(upd),
+        Some(sysfn(|_t, x, _u, _p| x.to_vec())),
+        Params::new(),
+        &IoOptions { inputs: Some(names(&["v", "delta"])), outputs: Some(names(&["x", "y", "theta"])), states: Some(names(&["x", "y", "theta"])), ..Default::default() },
+    )
+    .unwrap()
+}
+
+#[test]
+fn test_kinematic_car() {
+    let car = Arc::new(vehicle_flat());
+    let (x0, u0, xf, uf, tf) = ([0.0, -2.0, 0.0], [10.0, 0.0], [100.0, 2.0, 0.0], [10.0, 0.0], 10.0);
+    let bases: Vec<Arc<dyn BasisFamily>> = vec![
+        Arc::new(PolyFamily::new(6, 1.0)),
+        Arc::new(PolyFamily::new(8, 1.0)),
+        Arc::new(BezierFamily::new(6, 1.0)),
+        Arc::new(BSplineFamily::new(&[0.0, 10.0], &[8], None, None).unwrap()),
+        Arc::new(BSplineFamily::new(&[0.0, 5.0, 10.0], &[4], None, None).unwrap()),
+    ];
+    for (k, basis) in bases.into_iter().enumerate() {
+        let traj = point_to_point(car.clone(), &[tf], &x0, &u0, &xf, &uf, &FlatTrajectoryOptions { basis: Some(basis), ..Default::default() }).unwrap();
+        check_endpoints(&traj, tf, &x0, &u0, &xf, &uf, 1.5e-6);
+        // python: allclose(atol=0.01, rtol=0.01); python itself xfails the
+        // single-segment degree-8 B-spline (open-loop drift), so skip it.
+        if k == 3 {
+            continue;
+        }
+        check_simulation(car.as_ref(), &traj, tf, &x0, 1e-2, 1e-2);
+    }
+}
