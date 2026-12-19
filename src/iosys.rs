@@ -877,3 +877,129 @@ impl IoOptions {
         Ok(())
     }
 }
+
+// ---------------------------------------------------------------------------
+// Index and label argument processing (used by statefbk / stochsys factories)
+// ---------------------------------------------------------------------------
+
+/// One entry of an index list: a position or a signal name.
+#[derive(Debug, Clone, PartialEq)]
+pub enum IndexItem {
+    /// Signal position.
+    Idx(usize),
+    /// Signal label.
+    Name(String),
+}
+
+/// Index argument of python factories (`control_indices=`, `state_indices=`, ...).
+#[derive(Debug, Clone, PartialEq)]
+pub enum IndexSpec {
+    /// Integer `k`: the first `k` signals (`k > 0`) or the last `-k` (`k <= 0`).
+    Count(i64),
+    /// Explicit list of positions and/or names.
+    List(Vec<IndexItem>),
+}
+
+/// Purpose: Resolve an index argument into signal positions (`_process_indices`).
+/// Rationale: Same rules as python: `None` means all `length` signals, an integer counts from the start (or from the end when negative), names are looked up in `labels`.
+/// Reference: Req: SRS-IOSYS-001, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: python-control/control/iosys.py, _process_indices
+pub fn process_indices(
+    arg: Option<&IndexSpec>,
+    name: &str,
+    labels: &[String],
+    length: usize,
+) -> Result<Vec<usize>> {
+    match arg {
+        None => Ok((0..length).collect()),
+        Some(IndexSpec::Count(k)) => {
+            if *k > 0 {
+                Ok((0..*k as usize).collect())
+            } else {
+                let start = length.saturating_sub(k.unsigned_abs() as usize);
+                Ok(if *k == 0 { (0..length).collect() } else { (start..length).collect() })
+            }
+        }
+        Some(IndexSpec::List(v)) => {
+            if v.len() > length {
+                return Err(Error::Value(format!(
+                    "{name}_indices list is too long; max length = {length}"
+                )));
+            }
+            v.iter()
+                .map(|it| match it {
+                    IndexItem::Idx(i) => Ok(*i),
+                    IndexItem::Name(s) => labels
+                        .iter()
+                        .position(|l| l == s)
+                        .ok_or_else(|| Error::Value(format!("'{s}' is not in list"))),
+                })
+                .collect()
+        }
+    }
+}
+
+/// Purpose: Split system inputs into control and disturbance indices (`_process_control_disturbance_indices`).
+/// Rationale: Same complement rules as python; an integer disturbance count is taken from the end of the input vector.
+/// Reference: Req: SRS-IOSYS-001, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: python-control/control/iosys.py, _process_control_disturbance_indices
+pub fn process_control_disturbance_indices(
+    sys: &dyn InputOutputSystem,
+    control_indices: Option<&IndexSpec>,
+    disturbance_indices: Option<&IndexSpec>,
+) -> Result<(Vec<usize>, Vec<usize>)> {
+    let m = sys.ninputs();
+    match (control_indices, disturbance_indices) {
+        (None, None) => Ok(((0..m).collect(), (0..m).collect())),
+        (Some(c), _) => {
+            let ctrl = process_indices(Some(c), "control", sys.input_labels(), m)?;
+            let dist = (0..m).filter(|i| !ctrl.contains(i)).collect();
+            Ok((ctrl, dist))
+        }
+        (None, Some(d)) => {
+            let d = match d {
+                IndexSpec::Count(k) => IndexSpec::Count(-k),
+                other => other.clone(),
+            };
+            let dist = process_indices(Some(&d), "disturbance", sys.input_labels(), m)?;
+            let ctrl = (0..m).filter(|i| !dist.contains(i)).collect();
+            Ok((ctrl, dist))
+        }
+    }
+}
+
+/// Label argument of python factories: a format string with `{i}` or a list.
+#[derive(Debug, Clone, PartialEq)]
+pub enum LabelSpec {
+    /// Format string, `{i}` replaced by the signal index.
+    Format(String),
+    /// Explicit labels.
+    List(Vec<String>),
+}
+
+/// Purpose: Resolve a label argument against its default list (`_process_labels`).
+/// Rationale: Same rules as python: a format string is expanded over the default length, a list must have the default length.
+/// Reference: Req: SRS-IOSYS-001, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: python-control/control/iosys.py, _process_labels
+pub fn process_labels(
+    labels: Option<&LabelSpec>,
+    name: &str,
+    default: Vec<String>,
+) -> Result<Vec<String>> {
+    match labels {
+        None => Ok(default),
+        Some(LabelSpec::Format(f)) => Ok((0..default.len())
+            .map(|i| f.replace("{i}", &i.to_string()))
+            .collect()),
+        Some(LabelSpec::List(v)) => {
+            if v.len() != default.len() {
+                return Err(Error::Value(format!(
+                    "incorrect length of {name}_labels: {} instead of {}",
+                    v.len(),
+                    default.len()
+                )));
+            }
+            Ok(v.clone())
+        }
+    }
+}
