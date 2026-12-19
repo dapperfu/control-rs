@@ -10,6 +10,7 @@ pub mod exception;
 pub mod frdata;
 pub mod iosys;
 pub mod linalg;
+pub mod linalg_fast;
 pub mod lti;
 pub mod sisotool;
 pub mod rlocus;
