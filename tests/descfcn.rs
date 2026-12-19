@@ -88,3 +88,18 @@ fn fixture_describing_function_response() {
     let r = describing_function_response(&h, &f, &linspace(1.0, 4.0, 10), &Default::default()).unwrap();
     describing_function_plot(&r, &Default::default()).unwrap();
 }
+
+#[test]
+fn test_describing_function_exceptions() {
+    // asymmetric saturation (python warns; values are the same)
+    let sat = saturation_nonlinearity(2.0, Some(-1.0));
+    assert_eq!(sat.call(-3.0), -1.0);
+    assert_eq!(sat.call(3.0), 2.0);
+    let off = DescribingFunctionOptions { zero_check: false, ..Default::default() };
+    assert!(describing_function(&sat, &[0.0], &off).is_ok());
+    let f = FnNonlinearity(|x: f64| x + 0.5);
+    let r = describing_function(&f, &[0.0], &Default::default());
+    assert!(matches!(&r, Err(control_rs::Error::Value(m)) if m.contains("must evaluate to zero")), "{r:?}");
+    let r = describing_function(&sat, &[-1.0], &Default::default());
+    assert!(matches!(&r, Err(control_rs::Error::Value(m)) if m.contains("cannot evaluate")), "{r:?}");
+}
