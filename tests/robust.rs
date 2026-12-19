@@ -141,3 +141,117 @@ fn synthesis_rank_errors() {
     assert!(hinfsyn(&p, 1, 1).is_err());
     assert!(h2syn(&p, 1, 1).is_err());
 }
+
+/// Frequency-domain check of the augmented plant: at several points s,
+/// P(s) = [[W1, -W1 G], [0, W2], [0, W3 G], [I, -G]] (python siso_almost_equal
+/// on each channel compares the same transfer functions). A SISO weight is
+/// expanded to w*I as augw does.
+fn check_augw(g: &StateSpace, w1: Option<&StateSpace>, w2: Option<&StateSpace>, w3: Option<&StateSpace>) {
+    use control_rs::linalg::{CMat, c64};
+    let ny = g.noutputs();
+    let nu = g.ninputs();
+    let ws = |w: Option<&StateSpace>| w.map(|w| System::Ss(w.clone()));
+    let p = augw(&System::Ss(g.clone()), ws(w1).as_ref(), ws(w2).as_ref(), ws(w3).as_ref()).unwrap();
+    let nz: usize = [(w1, ny), (w2, nu), (w3, ny)].iter().filter(|(w, _)| w.is_some()).map(|(_, n)| n).sum();
+    assert_eq!(p.noutputs(), nz + ny);
+    assert_eq!(p.ninputs(), ny + nu);
+    let expand = |w: &StateSpace, n: usize, s: c64| -> CMat {
+        let m = w.eval_at(s).unwrap();
+        if m.nrows() == 1 && n > 1 { CMat::from_fn(n, n, |i, j| if i == j { m[(0, 0)] } else { c64::new(0.0, 0.0) }) } else { m }
+    };
+    for s in [c64::new(0.0, 0.3), c64::new(0.5, 1.0), c64::new(-0.2, 4.0)] {
+        let pv = p.eval_at(s).unwrap();
+        let gv = g.eval_at(s).unwrap();
+        let z = c64::new(0.0, 0.0);
+        let mut want = CMat::from_fn(nz + ny, ny + nu, |_, _| z);
+        let mut row = 0;
+        let mut put = |r0: usize, c0: usize, m: &CMat| {
+            for i in 0..m.nrows() {
+                for j in 0..m.ncols() {
+                    want[(r0 + i, c0 + j)] = m[(i, j)];
+                }
+            }
+        };
+        if let Some(w) = w1 {
+            let wv = expand(w, ny, s);
+            put(row, 0, &wv);
+            put(row, ny, &(-(&wv * &gv)));
+            row += ny;
+        }
+        if let Some(w) = w2 {
+            put(row, ny, &expand(w, nu, s));
+            row += nu;
+        }
+        if let Some(w) = w3 {
+            put(row, ny, &(&expand(w, ny, s) * &gv));
+            row += ny;
+        }
+        put(row, 0, &CMat::from_fn(ny, ny, |i, j| if i == j { c64::new(1.0, 0.0) } else { z }));
+        put(row, ny, &(-&gv));
+        for i in 0..want.nrows() {
+            for j in 0..want.ncols() {
+                assert!((pv[(i, j)] - want[(i, j)]).norm() <= 1e-9 * (1.0 + want[(i, j)].norm()), "P[{i},{j}] at {s}: {} vs {}", pv[(i, j)], want[(i, j)]);
+            }
+        }
+    }
+}
+
+fn siso_g() -> StateSpace {
+    ss4(&[&[-1.0]], &[&[1.0]], &[&[1.0]], &[&[1.0]])
+}
+
+fn mimo_g() -> StateSpace {
+    ss4(&[&[-1.0, -2.0], &[-3.0, -4.0]], &[&[1.0, 0.0], &[0.0, 1.0]], &[&[1.0, 0.0], &[0.0, 1.0]], &[&[1.0, 0.0], &[0.0, 1.0]])
+}
+
+fn w(p: f64, b: f64, d: f64) -> StateSpace {
+    ss4(&[&[-p]], &[&[b]], &[&[1.0]], &[&[d]])
+}
+
+#[test]
+fn test_siso_w1() {
+    check_augw(&siso_g(), Some(&w(2.0, 2.0, 2.0)), None, None);
+}
+
+#[test]
+fn test_siso_w2() {
+    check_augw(&siso_g(), None, Some(&w(2.0, 1.0, 2.0)), None);
+}
+
+#[test]
+fn test_siso_w3() {
+    check_augw(&siso_g(), None, None, Some(&w(2.0, 1.0, 2.0)));
+}
+
+#[test]
+fn test_siso_w123() {
+    check_augw(&siso_g(), Some(&w(2.0, 2.0, 2.0)), Some(&w(3.0, 3.0, 3.0)), Some(&w(4.0, 4.0, 4.0)));
+}
+
+fn mimo_w2() -> StateSpace {
+    w(3.0, 3.0, 3.0).append(&w(4.0, 4.0, 4.0)).unwrap()
+}
+
+fn mimo_w3() -> StateSpace {
+    ss4(&[&[-4.0, -5.0], &[-6.0, -7.0]], &[&[2.0, 3.0], &[5.0, 7.0]], &[&[11.0, 13.0], &[17.0, 19.0]], &[&[23.0, 29.0], &[31.0, 37.0]])
+}
+
+#[test]
+fn test_mimo_w1() {
+    check_augw(&mimo_g(), Some(&w(2.0, 2.0, 2.0)), None, None);
+}
+
+#[test]
+fn test_mimo_w2() {
+    check_augw(&mimo_g(), None, Some(&w(2.0, 2.0, 2.0)), None);
+}
+
+#[test]
+fn test_mimo_w3() {
+    check_augw(&mimo_g(), None, None, Some(&w(2.0, 2.0, 2.0)));
+}
+
+#[test]
+fn test_mimo_w123() {
+    check_augw(&mimo_g(), Some(&w(2.0, 2.0, 2.0)), Some(&mimo_w2()), Some(&mimo_w3()));
+}
