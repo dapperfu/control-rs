@@ -1,0 +1,32 @@
+[DOCUMENT]
+TITLE: SRS dtime: port of python-control control/dtime.py
+
+[REQUIREMENT]
+UID: SRS-DTIME-001
+TITLE: sample_system
+STATEMENT: >>>
+control_rs::dtime SHALL provide sample_system, a 1:1 port of python-control function ``sample_system(sysc, Ts, method='zoh', alpha=None, prewarp_frequency=None, name=None, copy_names=True, **kwargs)`` from control/dtime.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Convert a continuous-time system to discrete time by sampling.
+<<<
+COMMENT: >>>
+Ported from: control/dtime.py, sample_system
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-DTIME-002
+TITLE: c2d
+STATEMENT: >>>
+control_rs::dtime SHALL provide c2d, a 1:1 port of python-control alias ``c2d`` from control/dtime.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/dtime.py, c2d
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
