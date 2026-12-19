@@ -411,3 +411,39 @@ fn test_bspline_kinematic_car() {
         check_endpoints(&traj, 10.0, &x0, &u0, &xf, &uf, 1.5e-6);
     }
 }
+
+#[test]
+fn test_solve_flat_ocp_scalar_timepts() {
+    let sys = ss(mat(&[&[-1.0]]).unwrap(), mat(&[&[1.0]]).unwrap(), mat(&[&[1.0]]).unwrap(), mat(&[&[0.0]]).unwrap(), &IoOptions::default()).unwrap();
+    let f: Arc<dyn Flat> = Arc::new(LinearFlatSystem::new(&sys, &IoOptions::default()).unwrap());
+    let term: control_rs::optimal::CostFn = Arc::new(|x: &[f64], u: &[f64]| (x[0] - 5.0).powi(2) + u[0] * u[0]);
+    let o = FlatTrajectoryOptions { terminal_cost: Some(term), ..Default::default() };
+    let t1 = solve_flat_optimal(f.clone(), &[0.0, 1.0], &[23.0], &[0.0], &o).unwrap();
+    let t2 = solve_flat_optimal(f, &[1.0], &[23.0], &[0.0], &o).unwrap();
+    let te = control_rs::linalg::linspace(0.0, 1.0, 101);
+    let (r1, r2) = (t1.response(&te).unwrap(), t2.response(&te).unwrap());
+    assert_eq!(r1.states, r2.states);
+    assert_eq!(r1.outputs, r2.outputs);
+    assert_eq!(r1.inputs, r2.inputs);
+}
+
+#[test]
+fn test_solve_flat_ocp_errors() {
+    let sys = double_integrator();
+    let f: Arc<dyn Flat> = Arc::new(LinearFlatSystem::new(&sys, &IoOptions::default()).unwrap());
+    let t = control_rs::linalg::linspace(0.0, 10.0, 10);
+    let (x0, u0) = ([1.0, 0.0], [0.0]);
+    let cost = quadratic_cost(&sys, Some(&mat(&[&[1.0, 0.0], &[0.0, 1.0]]).unwrap()), Some(&mat(&[&[1.0]]).unwrap()), None, None).unwrap();
+    let with_cost = FlatTrajectoryOptions { integral_cost: Some(cost.clone()), ..Default::default() };
+    let traj = solve_flat_optimal(f.clone(), &t, &x0, &u0, &with_cost).unwrap();
+    let (x, u) = traj.eval(&t).unwrap();
+    assert_close(x[0][0], 1.0, 0.0, 1.5e-6, "x0");
+    assert_close(x[1][0], 0.0, 0.0, 1.5e-6, "x0");
+    assert_close(u[0][0], 0.0, 0.0, 1.5e-6, "u0");
+    let msg = |r: control_rs::Result<SystemTrajectory>| r.err().map(|e| e.message().to_string()).unwrap_or_default();
+    assert!(msg(solve_flat_optimal(f.clone(), &t, &x0, &u0, &Default::default())).contains("cost required"));
+    let small = FlatTrajectoryOptions { basis: Some(Arc::new(PolyFamily::new(2, 1.0))), ..with_cost.clone() };
+    assert!(msg(solve_flat_optimal(f.clone(), &t, &x0, &u0, &small)).contains("basis set is too small"));
+    assert!(msg(solve_flat_optimal(f.clone(), &t, &[0.0; 3], &u0, &with_cost)).contains("Initial state: Wrong shape"));
+    assert!(msg(solve_flat_optimal(f, &t, &x0, &[0.0; 3], &with_cost)).contains("Initial input: Wrong shape"));
+}
