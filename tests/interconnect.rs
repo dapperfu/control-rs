@@ -267,3 +267,157 @@ fn test_interconnect_name() {
     .unwrap();
     assert_eq!(h.name(), "ic_system");
 }
+
+/// test_interconnect_exceptions: the docstring example (tf blocks are
+/// converted to state space as python does internally). The TypeError
+/// cases (unknown keywords, missing summing_junction inputs) are compile
+/// errors with typed Options structs and a required `inputs` argument.
+#[test]
+fn test_interconnect_exceptions() {
+    use control_rs::statesp::tf2ss;
+    use control_rs::xferfcn::tf_siso;
+    let p = tf2ss(&tf_siso(&[1.0], &[1.0, 0.0], &io(&["u"], &["y"])).unwrap(), &IoOptions::default()).unwrap();
+    let c = tf2ss(&tf_siso(&[10.0], &[1.0, 1.0], &io(&["e"], &["u"])).unwrap(), &IoOptions::default()).unwrap();
+    let sum = summing_junction(SignalSpec::from(["r", "-y"]), Some("e"), None, None, None).unwrap();
+    let t = interconnect(vec![Arc::new(p), Arc::new(c), Arc::new(sum)], &InterconnectOptions { io: io(&["r"], &["y"]), ..Default::default() }).unwrap();
+    assert_eq!((t.ninputs(), t.noutputs(), t.nstates()), (1, 1, 2));
+}
+
+/// test_interconnect_zero_input_one_output
+#[test]
+fn test_interconnect_zero_input_one_output() {
+    use control_rs::iosys::Timebase;
+    let plant = ss(m(&[&[1.0, 1.0], &[0.0, -2.0]]), m(&[&[0.0], &[1.0]]), m(&[&[1.0, 0.0]]), m(&[&[0.0]]), &IoOptions { name: Some("plant".into()), ..io(&["u"], &["y"]) })
+        .unwrap()
+        .with_dt(Timebase::DiscreteUnspecified);
+    let ctrl = ss(m(&[&[2.25, 1.0], &[-5.0, -0.5]]), m(&[&[-1.25], &[4.5]]), m(&[&[-0.5, 1.5]]), m(&[&[0.0]]), &IoOptions { name: Some("controller".into()), ..io(&["y"], &["u"]) })
+        .unwrap()
+        .with_dt(Timebase::DiscreteUnspecified);
+    let sys = interconnect(vec![Arc::new(plant), Arc::new(ctrl)], &InterconnectOptions { outlist: Some(vec!["y".into()]), ..Default::default() }).unwrap();
+    assert_eq!(sys.ninputs(), 0);
+    assert_eq!(sys.noutputs(), 1);
+    assert_eq!(sys.to_linear_ic().unwrap().unwrap().ss.d.shape(), (1, 0));
+}
+
+fn tsig(s: &str, idx: &[usize], g: Option<f64>) -> Spec {
+    Spec::Tuple(SysSpec::Name(s.into()), Some(SigSpec::Indices(idx.to_vec())), g)
+}
+
+/// test_interconnect_partial_feedback (all parametrized cases)
+#[test]
+fn test_interconnect_partial_feedback() {
+    use control_rs::statesp::{RssOptions, rss};
+    let names4 = |p: &str| SignalSpec::from([format!("{p}[0]"), format!("{p}[1]"), format!("{p}[2]"), format!("{p}[3]")].to_vec());
+    let mk = |pin: SignalSpec, pout: SignalSpec| -> (DynSys, DynSys) {
+        let p = rss(6, 4, 4, &RssOptions { strictly_proper: true, seed: Some(11), io: IoOptions { inputs: Some(pin), outputs: Some(pout), name: Some("P".into()), ..Default::default() } }).unwrap();
+        let c = rss(4, 2, 2, &RssOptions { seed: Some(12), io: IoOptions::named("C"), ..Default::default() }).unwrap();
+        (Arc::new(c), Arc::new(p))
+    };
+    let partial = |c: DynSys, p: DynSys| {
+        let t = |s: usize, i: usize| -> Spec { (s, i).into() };
+        interconnect(vec![c, p], &InterconnectOptions {
+            connections: Connections::Explicit(vec![
+                vec![t(1, 2), t(0, 0)],
+                vec![t(1, 3), t(0, 1)],
+                vec![t(0, 0), (1usize, 2usize, -1.0).into()],
+                vec![t(0, 1), (1usize, 3usize, -1.0).into()],
+            ]),
+            inplist: Some([t(0, 0), t(0, 1), t(1, 0), t(1, 1)].map(SpecList::One).to_vec()),
+            outlist: Some([t(1, 0), t(1, 1), t(1, 2), t(1, 3), t(0, 0), t(0, 1)].map(SpecList::One).to_vec()),
+            ..Default::default()
+        })
+        .unwrap()
+        .to_linear_ic()
+        .unwrap()
+        .unwrap()
+        .ss
+    };
+    let s = |v: &str| Spec::from(v);
+    type Case = (bool, Vec<Vec<Spec>>, Vec<SpecList>, Vec<SpecList>);
+    let idx_conn = || vec![vec![tsig("P", &[2, 3], None), tsig("C", &[0, 1], None)], vec![tsig("C", &[0, 1], None), tsig("P", &[2, 3], Some(-1.0))]];
+    let base_conn = || vec![vec![s("P.u"), s("C.y")], vec![s("C.u"), s("-P.y")]];
+    let cases: Vec<Case> = vec![
+        (true, idx_conn(), vec![tsig("C", &[0, 1], None).into(), tsig("P", &[0, 1], None).into()], vec![tsig("P", &[0, 1, 2, 3], None).into(), tsig("C", &[0, 1], None).into()]),
+        (true, idx_conn(), vec![s("C").into(), tsig("P", &[0, 1], None).into()], vec![s("P").into(), s("C").into()]),
+        (
+            false,
+            vec![vec![s("P.u[2:4]"), s("C.y[:]")], vec![s("C.u"), s("-P.y[2:]")]],
+            vec![s("C").into(), s("P.u[:2]").into()],
+            vec![s("P.y[:]").into(), s("P.u[2:]").into()],
+        ),
+        (true, base_conn(), vec![s("C.u").into(), s("P.w").into()], vec![s("P.z").into(), s("P.y").into(), s("C.y").into()]),
+        (true, base_conn(), vec![s("C.u").into(), s("P.w").into()], vec![s("P.z").into(), s("P.y").into(), s("P.u").into()]),
+    ];
+    for (k, (named_io, conns, inp, out)) in cases.into_iter().enumerate() {
+        let (pin, pout) = if named_io {
+            (SignalSpec::from(["w[0]", "w[1]", "u[0]", "u[1]"]), SignalSpec::from(["z[0]", "z[1]", "y[0]", "y[1]"]))
+        } else {
+            (names4("u"), names4("y"))
+        };
+        let (c, p) = mk(pin, pout);
+        let want = partial(c.clone(), p.clone());
+        let got = interconnect(vec![c, p], &InterconnectOptions {
+            connections: Connections::Explicit(conns),
+            inplist: Some(inp),
+            outlist: Some(out),
+            ..Default::default()
+        })
+        .unwrap_or_else(|e| panic!("case {k}: {e}"))
+        .to_linear_ic()
+        .unwrap()
+        .unwrap()
+        .ss;
+        assert_mat_close(&got.a, &want.a, RTOL, ATOL, "A");
+        assert_mat_close(&got.b, &want.b, RTOL, ATOL, "B");
+        assert_mat_close(&got.c, &want.c, RTOL, ATOL, "C");
+        assert_mat_close(&got.d, &want.d, RTOL, ATOL, "D");
+    }
+}
+
+/// test_interconnect_rewrite: base names in inputs/outputs expand to all
+/// matching signals.
+#[test]
+fn test_interconnect_rewrite() {
+    use control_rs::statesp::{RssOptions, rss};
+    let sys = rss(2, 5, 6, &RssOptions {
+        strictly_proper: true,
+        io: IoOptions {
+            name: Some("sys".into()),
+            inputs: Some(SignalSpec::from(["u[0]", "u[1]", "v[0]", "v[1]", "w[0]", "w[1]"])),
+            outputs: Some(SignalSpec::from(["y[0]", "y[1]", "z[0]", "z[1]", "z[2]"])),
+            ..Default::default()
+        },
+        ..Default::default()
+    })
+    .unwrap();
+    let ic = interconnect(vec![Arc::new(sys)], &InterconnectOptions {
+        connections: Connections::Explicit(vec![vec!["sys.v".into(), "sys.y".into()]]),
+        io: io(&["u", "w"], &["y", "z"]),
+        ..Default::default()
+    })
+    .unwrap();
+    assert_eq!(ic.input_labels(), ["u[0]", "u[1]", "w[0]", "w[1]"]);
+}
+
+/// test_parallel_interconnect
+#[test]
+fn test_parallel_interconnect() {
+    use control_rs::statesp::{RssOptions, rss};
+    let s1 = rss(2, 1, 1, &RssOptions { io: IoOptions::named("S1"), ..Default::default() }).unwrap();
+    let s2 = rss(2, 1, 1, &RssOptions { io: IoOptions::named("S2"), ..Default::default() }).unwrap();
+    let bd = s1.add(&s2).unwrap();
+    let ic = interconnect(vec![Arc::new(s1), Arc::new(s2)], &InterconnectOptions {
+        inplist: Some(vec![sl(&["S1.u[0]", "S2.u[0]"])]),
+        outlist: Some(vec![sl(&["S1.y[0]", "S2.y[0]"])]),
+        ..Default::default()
+    })
+    .unwrap()
+    .to_linear_ic()
+    .unwrap()
+    .unwrap()
+    .ss;
+    assert_mat_close(&ic.a, &bd.a, RTOL, ATOL, "A");
+    assert_mat_close(&ic.b, &bd.b, RTOL, ATOL, "B");
+    assert_mat_close(&ic.c, &bd.c, RTOL, ATOL, "C");
+    assert_mat_close(&ic.d, &bd.d, RTOL, ATOL, "D");
+}

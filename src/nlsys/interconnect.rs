@@ -969,13 +969,16 @@ pub fn interconnect(syslist: Vec<DynSys>, opts: &InterconnectOptions) -> Result<
     let (mut inplist, mut inputs) = preprocess_list(&syslist, inplist, Kind::Input, inplist_none, inputs_names.clone())?;
     let (mut outlist, mut outputs) =
         preprocess_list(&syslist, outlist, Kind::Output, outlist_none, outputs_names.clone())?;
-    let count = |s: &Option<SignalSpec>| s.as_ref().map(|s| process_signal_list(s, "u").len());
-    if let Some(n) = count(&opts.io.inputs) {
+    // python compares the preprocessed (base-name expanded) signal lists
+    let count = |s: &Option<SignalSpec>, names: &Vec<String>| {
+        if names.is_empty() { s.as_ref().map(|s| process_signal_list(s, "u").len()) } else { Some(names.len()) }
+    };
+    if let Some(n) = count(&opts.io.inputs, &inputs) {
         if n != inplist.len() && n != 0 {
             return Err(Error::Value("`inputs` incompatible with `inplist`".into()));
         }
     }
-    if let Some(n) = count(&opts.io.outputs) {
+    if let Some(n) = count(&opts.io.outputs, &outputs) {
         if n != outlist.len() && n != 0 {
             return Err(Error::Value("`outputs` incompatible with `outlist`".into()));
         }
