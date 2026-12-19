@@ -5,7 +5,7 @@ use num_complex::Complex64 as c64;
 
 use crate::error::{Error, Result};
 use crate::iosys::{InputOutputSystem, Timebase};
-use crate::linalg::{csolve, eigvals, linspace, norm1};
+use crate::linalg::{eigvals, linspace, norm1};
 use crate::lti::System;
 use crate::statesp::StateSpace;
 
@@ -117,12 +117,28 @@ fn eig_left_right(b: &Mat<f64>) -> Result<(Vec<c64>, Mat<c64>, Mat<c64>)> {
             r[(i, j)] = col[i];
         }
     }
-    let eye = Mat::<c64>::from_fn(n, n, |i, j| if i == j { c64::new(1.0, 0.0) } else { c64::new(0.0, 0.0) });
-    let rinv = csolve(r.as_ref(), eye.as_ref())?;
-    // left eigenvector j is conj(row j of R^-1)
+    // Left eigenvectors: right eigenvectors of b^T, matched to the eigenvalues of b.
+    let et = b
+        .transpose()
+        .to_owned()
+        .eigen()
+        .map_err(|e| Error::LinAlg(format!("eigendecomposition failed: {e:?}")))?;
+    let pt: Vec<c64> = (0..n).map(|i| et.S().column_vector()[i]).collect();
+    let mut used = vec![false; n];
     let mut l = Mat::<c64>::zeros(n, n);
     for j in 0..n {
-        let mut col: Vec<c64> = (0..n).map(|i| rinv[(j, i)].conj()).collect();
+        let mut best = usize::MAX;
+        let mut bd = f64::INFINITY;
+        for k in 0..n {
+            // u^H b = p u^H  <=>  b^T u = conj(p) u for real b
+            let dist = (pt[k] - p[j].conj()).norm();
+            if !used[k] && dist < bd {
+                bd = dist;
+                best = k;
+            }
+        }
+        used[best] = true;
+        let mut col: Vec<c64> = (0..n).map(|i| et.U()[(i, best)]).collect();
         lapack_normalize(&mut col);
         for i in 0..n {
             l[(i, j)] = col[i];
