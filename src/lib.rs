@@ -11,6 +11,7 @@ pub mod frdata;
 pub mod iosys;
 pub mod linalg;
 pub mod lti;
+pub mod sisotool;
 pub mod rlocus;
 pub mod pzmap;
 pub mod grid;
@@ -84,6 +85,7 @@ pub use nichols::{nichols, nichols_grid, nichols_plot};
 pub use descfcn::{DescribingFunctionNonlinearity, DescribingFunctionResponse, describing_function, describing_function_plot, describing_function_response, friction_backlash_nonlinearity, relay_hysteresis_nonlinearity, saturation_nonlinearity};
 pub use pzmap::{PoleZeroData, PoleZeroList, pole_zero_map, pole_zero_plot, pzmap};
 pub use rlocus::{rlocus, root_locus, root_locus_map, root_locus_plot};
+pub use sisotool::{rootlocus_pid_designer, sisotool};
 pub use passivity::{get_input_ff_index, get_output_fb_index, ispassive, solve_passivity_LMI};
 pub use robust::{augw, h2syn, hinfsyn, mixsyn};
 pub use statefbk::{
