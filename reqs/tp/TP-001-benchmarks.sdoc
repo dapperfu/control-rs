@@ -1,0 +1,62 @@
+[DOCUMENT]
+TITLE: TP-001 Benchmarks: python-control vs control-rs
+
+[REQUIREMENT]
+UID: TP-BENCH-001
+TITLE: Increasing matrix sizes
+STATEMENT: >>>
+Each benchmarked function SHALL be timed in both python-control and control-rs for state dimension n in {2, 4, 8, 16, 32, 64, 128, 256, 512, 1024}, with m = p = max(1, n/8) inputs and outputs. A size MAY be skipped only when one implementation exceeds 60 s for it, and the skip SHALL be recorded in the results.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BENCH-001
+
+[REQUIREMENT]
+UID: TP-BENCH-002
+TITLE: Identical inputs
+STATEMENT: >>>
+Both implementations SHALL consume the same systems: stable random systems from python-control rss/drss with a fixed seed per size, saved once as fixture files and loaded by both harnesses. Loading time SHALL NOT be included in the measurement.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BENCH-001
+
+[REQUIREMENT]
+UID: TP-BENCH-003
+TITLE: Benchmarked functions
+STATEMENT: >>>
+The benchmark set SHALL include at least: lyap, dlyap, care, dare, lqr, dlqr, place, ctrb, obsv, gram, poles, zeros, ss2tf, tf2ss, c2d, minreal, hankel_singular_values, balanced_reduction, frequency_response (1000 points), step_response, forced_response (1000 steps), system_norm (H2 and Hinf), stability_margins, feedback and series. The existing python-control asv benchmarks in python-control/benchmarks SHALL also be ported.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BENCH-001
+
+[REQUIREMENT]
+UID: TP-BENCH-004
+TITLE: Correctness before timing
+STATEMENT: >>>
+Before timing a case, the harness SHALL check that the Rust result agrees with the Python result per SSS-NUM-001. A case that fails the check SHALL be reported as failing and SHALL NOT be shown as a speedup.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-NUM-001
+
+[REQUIREMENT]
+UID: TP-BENCH-005
+TITLE: Measurement method
+STATEMENT: >>>
+Python SHALL be timed with timeit (or asv) and Rust with criterion, each reporting the median and interquartile range over at least 10 samples after warm-up. Both SHALL run on the same machine, single-threaded BLAS, in one session. The CPU, OS, compiler, Python, NumPy, SciPy and Slycot versions SHALL be recorded.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BENCH-001
+
+[REQUIREMENT]
+UID: TP-BENCH-006
+TITLE: Published results
+STATEMENT: >>>
+Results SHALL be written to docs/bench/results.json as {"meta": {...}, "results": [{"function", "n", "python_s", "rust_s", "status"}]}. docs/index.html SHALL render, per function, a table and a log-log plot of time against n for both implementations, and the speedup python_s / rust_s.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-DOC-002
