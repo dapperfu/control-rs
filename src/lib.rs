@@ -11,6 +11,7 @@ pub mod frdata;
 pub mod iosys;
 pub mod linalg;
 pub mod lti;
+pub mod descfcn;
 pub mod nichols;
 pub mod freqplot;
 pub mod margins;
@@ -73,3 +74,4 @@ pub use modelsimp::{
 };
 pub use freqplot::{FrequencyResponseList, NyquistResponseData, NyquistResponseList, bode, bode_plot, gangof4, gangof4_plot, gangof4_response, nyquist, nyquist_plot, nyquist_response, singular_values_plot, singular_values_response};
 pub use nichols::{nichols, nichols_grid, nichols_plot};
+pub use descfcn::{DescribingFunctionNonlinearity, DescribingFunctionResponse, describing_function, describing_function_plot, describing_function_response, friction_backlash_nonlinearity, relay_hysteresis_nonlinearity, saturation_nonlinearity};
