@@ -14,15 +14,72 @@ fn spacing(x: f64) -> f64 {
     a.next_up() - a
 }
 
-/// Purpose: Diagonal balancing `b = D^-1 A D` by powers of two (LAPACK >= 3.5 DGEBAL scaling step).
-/// Rationale: scipy `matrix_balance` conditions the eigenproblem before eigenvector sensitivities are measured.
-/// Assumptions: The permutation step of DGEBAL is omitted; it only reorders isolated eigenvalues and does not change them.
+/// Purpose: Balancing `b = D^-1 P^T A P D` as scipy `matrix_balance(A, separate=True)` (LAPACK >= 3.12 DGEBAL, job 'B').
+/// Rationale: scipy `matrix_balance` conditions the eigenproblem before eigenvector sensitivities are measured; the permutation must match because python applies the eigenvectors of the permuted matrix.
 /// Reference: Req: SRS-TIMERESP-002, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/timeresp.py, _ideal_tfinal_and_dt
 /// Reference: E. Anderson et al., LAPACK Users' Guide, 3rd ed., SIAM 1999, DGEBAL
-pub fn balance_scale(a: &Mat<f64>) -> (Mat<f64>, Vec<f64>) {
+///
+/// Returns `(b, scale, perm)` with scipy's `(sca, perm)` conventions.
+pub fn balance_scale(a: &Mat<f64>) -> (Mat<f64>, Vec<f64>, Vec<usize>) {
     let n = a.nrows();
     let mut b = a.clone();
+    let mut ps = vec![1.0; n];
+    let swap = |b: &mut Mat<f64>, i: usize, j: usize, rows_to: usize, cols_from: usize| {
+        for r in 0..rows_to {
+            let t = b[(r, i)];
+            b[(r, i)] = b[(r, j)];
+            b[(r, j)] = t;
+        }
+        for c in cols_from..n {
+            let t = b[(i, c)];
+            b[(i, c)] = b[(j, c)];
+            b[(j, c)] = t;
+        }
+    };
+    // permutation: rows isolating an eigenvalue go to the bottom
+    let (mut k, mut l) = (0usize, n);
+    let mut noconv = n > 0;
+    'rows: while noconv {
+        noconv = false;
+        let mut i = l;
+        while i > 0 {
+            i -= 1;
+            if i >= l {
+                continue;
+            }
+            if (0..l).all(|j| j == i || b[(i, j)] == 0.0) {
+                ps[l - 1] = i as f64;
+                if i != l - 1 {
+                    swap(&mut b, i, l - 1, l, k);
+                }
+                noconv = true;
+                if l == 1 {
+                    l = 0;
+                    break 'rows;
+                }
+                l -= 1;
+            }
+        }
+    }
+    // columns isolating an eigenvalue go to the top
+    noconv = l > 0;
+    while noconv {
+        noconv = false;
+        let mut j = k;
+        while j < l {
+            if (k..l).all(|i| i == j || b[(i, j)] == 0.0) {
+                ps[k] = j as f64;
+                if j != k {
+                    swap(&mut b, j, k, l, k);
+                }
+                noconv = true;
+                k += 1;
+            }
+            j += 1;
+        }
+    }
+    let (lo, hi) = (k, l); // active window [lo, hi)
     let mut scale = vec![1.0; n];
     let sfmin1 = f64::MIN_POSITIVE / f64::EPSILON;
     let sfmax1 = 1.0 / sfmin1;
@@ -33,11 +90,11 @@ pub fn balance_scale(a: &Mat<f64>) -> (Mat<f64>, Vec<f64>) {
     while noconv && iter < 1000 {
         iter += 1;
         noconv = false;
-        for i in 0..n {
-            let mut c = (0..n).map(|k| b[(k, i)].powi(2)).sum::<f64>().sqrt();
-            let mut r = (0..n).map(|k| b[(i, k)].powi(2)).sum::<f64>().sqrt();
-            let mut ca = (0..n).map(|k| b[(k, i)].abs()).fold(0.0, f64::max);
-            let mut ra = (0..n).map(|k| b[(i, k)].abs()).fold(0.0, f64::max);
+        for i in lo..hi {
+            let mut c = (lo..hi).map(|k| b[(k, i)].powi(2)).sum::<f64>().sqrt();
+            let mut r = (lo..hi).map(|k| b[(i, k)].powi(2)).sum::<f64>().sqrt();
+            let mut ca = (0..hi).map(|k| b[(k, i)].abs()).fold(0.0, f64::max);
+            let mut ra = (lo..n).map(|k| b[(i, k)].abs()).fold(0.0, f64::max);
             if c == 0.0 || r == 0.0 || !(c + r).is_finite() {
                 continue;
             }
@@ -72,15 +129,28 @@ pub fn balance_scale(a: &Mat<f64>) -> (Mat<f64>, Vec<f64>) {
             }
             scale[i] *= f;
             noconv = true;
-            for k in 0..n {
+            for k in lo..n {
                 b[(i, k)] /= f;
             }
-            for k in 0..n {
+            for k in 0..hi {
                 b[(k, i)] *= f;
             }
         }
     }
-    (b, scale)
+    // scipy's perm vector from the DGEBAL interchange record
+    let mut perm: Vec<usize> = (0..n).collect();
+    for (ind, x) in (hi..n).rev().map(|i| ps[i] as usize).enumerate().map(|(e, x)| (e + 1, x)) {
+        if n - ind != x {
+            perm.swap(x, n - ind);
+        }
+    }
+    for (ind, &x) in ps.iter().take(lo).enumerate() {
+        let x = x as usize;
+        if ind != x {
+            perm.swap(x, ind);
+        }
+    }
+    (b, scale, perm)
 }
 
 /// Normalise a complex vector to unit 2-norm with its largest-modulus entry real (LAPACK DGEEV convention).
@@ -144,6 +214,27 @@ fn eig_left_right(b: &Mat<f64>) -> Result<(Vec<c64>, Mat<c64>, Mat<c64>)> {
             l[(i, j)] = col[i];
         }
     }
+    // For an upper-triangular b (e.g. after the balancing permutation) LAPACK's
+    // DTREVC sets the component at the eigenvalue's diagonal position to +1, so
+    // fix the otherwise arbitrary sign of real eigenvectors the same way.
+    let triangular = (0..n).all(|j| (j + 1..n).all(|i| b[(i, j)] == 0.0));
+    if triangular {
+        let mut taken = vec![false; n];
+        for j in 0..n {
+            if p[j].im != 0.0 {
+                continue;
+            }
+            let Some(k) = (0..n).find(|&k| !taken[k] && b[(k, k)] == p[j].re) else { continue };
+            taken[k] = true;
+            for m in [&mut r, &mut l] {
+                if m[(k, j)].re < 0.0 {
+                    for i in 0..n {
+                        m[(i, j)] = -m[(i, j)];
+                    }
+                }
+            }
+        }
+    }
     Ok((p, r, l))
 }
 
@@ -153,7 +244,6 @@ fn is_static(ss: &StateSpace) -> bool {
 
 /// Purpose: Ideal simulation horizon `tfinal` and step `dt` from the system's modes.
 /// Rationale: Port of Ilhan Polat's modal-relevance heuristic so default time vectors match python-control.
-/// Assumptions: Balancing omits the DGEBAL permutation (see [`balance_scale`]); only the relevance filter can be affected.
 /// Reference: Req: SRS-TIMERESP-002, SRS-TIMERESP-004, SRS-TIMERESP-005, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/timeresp.py, _ideal_tfinal_and_dt
 /// Reference: G. H. Golub, C. F. Van Loan, Matrix Computations, Sec. 7.2.2
@@ -214,7 +304,7 @@ pub fn ideal_tfinal_and_dt(sys: &System, is_step: bool) -> Result<(f64, f64)> {
 
     // continuous time
     let n = ss.nstates();
-    let (b, sca) = balance_scale(&ss.a);
+    let (b, sca, perm) = balance_scale(&ss.a);
     let (mut p, mut r, mut l) = eig_left_right(&b)?;
     let eig_sens: Vec<f64> = (0..n)
         .map(|j| {
@@ -230,8 +320,9 @@ pub fn ideal_tfinal_and_dt(sys: &System, is_step: bool) -> Result<(f64, f64)> {
     }
     for i in 0..n {
         for j in 0..n {
-            l[(i, j)] /= sca[i];
-            r[(i, j)] *= sca[i];
+            // python: l[perm, :] *= 1/sca[:, None]
+            l[(perm[i], j)] /= sca[i];
+            r[(perm[i], j)] *= sca[i];
         }
     }
     let (ny, nu) = (ss.c.nrows(), ss.b.ncols());
@@ -307,7 +398,11 @@ pub fn default_time_vector(sys: &System, n: Option<usize>, tfinal: Option<f64>, 
         System::Tf(t) => t.dt(),
         System::Frd(_) => return Err(Error::Type("time response of FRD not supported".into())),
     };
-    if let Timebase::Discrete(sdt) = dt {
+    if let Some(sdt) = match dt {
+        Timebase::Discrete(d) => Some(d),
+        Timebase::DiscreteUnspecified => Some(1.0), // python: dt=True acts as 1
+        _ => None,
+    } {
         let (nn, tf) = match tfinal {
             None => {
                 let nn = ((ideal_tfinal / sdt).ceil() + 1.0).clamp(n_min_dt, n_max) as usize;

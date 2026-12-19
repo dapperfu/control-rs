@@ -284,3 +284,76 @@ fn test_ideal_tfinal_and_dt_complex_modes() {
     let c = System::Tf(tfs(&[1.0], &[1.0, 0.0, 0.0]).unwrap());
     assert_eq!(ideal_tfinal_and_dt(&c, true).unwrap(), (25.0, 0.5));
 }
+
+fn tfd(n: &[f64], d: &[f64], dt: control_rs::Timebase) -> System {
+    System::Tf(tf_siso(n, d, &IoOptions { dt: Some(dt), ..Default::default() }).unwrap())
+}
+
+#[test]
+fn test_step_nostates() {
+    for dt in [control_rs::Timebase::Continuous, control_rs::Timebase::Discrete(1.0)] {
+        let r = step_response(&tfd(&[1.0], &[1.0], dt), None, &Default::default()).unwrap();
+        let y = r.outputs().unwrap().to_vec1().unwrap();
+        assert_vec_close(&y, &vec![1.0; r.t.len()], 1e-9, 1e-12, "constant step");
+    }
+}
+
+#[test]
+fn test_step_info_invalid() {
+    let e = step_info_siso_data(&[1.0; 15], &linspace(0.0, 1.0, 20), &Default::default());
+    assert!(matches!(e, Err(Error::Value(m)) if m.contains("matching time vector")));
+}
+
+#[test]
+fn test_lsim_double_integrator() {
+    let s = ss(&[&[0.0, 1.0], &[0.0, 0.0]], &[&[0.0], &[1.0]], &[&[1.0, 0.0]], &[&[0.0]], 0.0);
+    let t = linspace(0.0, 1.0, 10);
+    let cases: [(Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>); 3] = [
+        (vec![0.0; 10], vec![2.0, 3.0], t.iter().map(|v| 2.0 + 3.0 * v).collect(), vec![3.0; 10]),
+        (vec![1.0; 10], vec![0.0, 0.0], t.iter().map(|v| 0.5 * v * v).collect(), t.clone()),
+        (t.clone(), vec![0.0, 0.0], t.iter().map(|v| v.powi(3) / 6.0).collect(), t.iter().map(|v| v * v / 2.0).collect()),
+    ];
+    for (u, x0, x1, x2) in cases {
+        let o = ForcedResponseOptions { inputs: u.into(), initial_state: x0.into(), return_states: Some(true), ..Default::default() };
+        let r = forced_response(&s, Some(&t), &o).unwrap();
+        let x = r.states().unwrap().unwrap().to_vec2().unwrap();
+        // python compares to 6 decimals
+        assert_vec_close(&x[0], &x1, 0.0, 1e-6, "x0");
+        assert_vec_close(&x[1], &x2, 0.0, 1e-6, "x1");
+        assert_vec_close(&r.outputs().unwrap().to_vec1().unwrap(), &x1, 0.0, 1e-6, "y");
+    }
+}
+
+#[test]
+fn test_auto_generated_time_vector_tfinal() {
+    let c = System::Tf(tfs(&[1.0], &[1.0, 0.5]).unwrap());
+    let d = match &c {
+        System::Tf(t) => System::Tf(t.sample(0.1, control_rs::statesp::SampleMethod::Zoh, None, None, false).unwrap()),
+        _ => unreachable!(),
+    };
+    let i = System::Tf(tfs(&[1.0], &[1.0, 0.5, 0.0]).unwrap());
+    for (k, (sys, tfinal)) in [(c, 13.81551), (d, 25.0), (i, 25.0)].into_iter().enumerate() {
+        let (it, idt) = ideal_tfinal_and_dt(&sys, true).unwrap();
+        assert_close(it, tfinal, 1e-4, 0.0, &format!("ideal tfinal case {k}"));
+        let t = default_time_vector(&sys, None, None, true).unwrap();
+        assert_close(*t.last().unwrap(), tfinal, 0.0, 0.5 * idt, "T[-1]");
+    }
+}
+
+#[test]
+fn test_discrete_time_negative_one_settling() {
+    let g = tfd(&[1.0, 3.0, 0.0], &[1.0, 3.0, 2.0], control_rs::Timebase::DiscreteUnspecified);
+    let r = impulse_response(&g, None, &Default::default()).unwrap();
+    assert_eq!(r.t.len(), 26);
+    assert_vec_close(&r.outputs().unwrap().to_vec1().unwrap()[..4], &[1.0, 0.0, -2.0, 6.0], 1e-9, 1e-12, "y");
+}
+
+#[test]
+fn test_auto_generated_time_vector_dt_cont1() {
+    for (wn, zeta) in [(10.0, 0.0), (100.0, 0.0), (100.0, 0.1)] {
+        let g = System::Tf(tfs(&[1.0], &[1.0, 2.0 * zeta * wn, wn * wn]).unwrap());
+        let (_, dt) = ideal_tfinal_and_dt(&g, true).unwrap();
+        // python checks 5 decimals against 0.25133/wn
+        assert_close(dt, 0.25133 / wn, 0.0, 1.5e-5, "dt");
+    }
+}
