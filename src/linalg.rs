@@ -313,7 +313,7 @@ pub fn singular_values(a: MatRef<'_, f64>) -> Result<Vec<f64>> {
     let mut s = a
         .singular_values()
         .map_err(|e| Error::LinAlg(format!("{e:?}")))?;
-    s.sort_by(|x, y| y.partial_cmp(x).unwrap_or(std::cmp::Ordering::Equal));
+    s.sort_by(|x, y| y.total_cmp(x));
     Ok(s)
 }
 
@@ -325,7 +325,7 @@ pub fn csingular_values(a: MatRef<'_, c64>) -> Result<Vec<f64>> {
     let mut s = a
         .singular_values()
         .map_err(|e| Error::LinAlg(format!("{e:?}")))?;
-    s.sort_by(|x, y| y.partial_cmp(x).unwrap_or(std::cmp::Ordering::Equal));
+    s.sort_by(|x, y| y.total_cmp(x));
     Ok(s)
 }
 
@@ -618,11 +618,8 @@ fn poly_trim_tol(p: &[f64], tol: f64) -> Vec<f64> {
 
 /// Sort complex values like `numpy.sort_complex` (by real, then imaginary part).
 pub fn sort_complex(v: &mut [c64]) {
-    v.sort_by(|a, b| {
-        a.re.partial_cmp(&b.re)
-            .unwrap_or(std::cmp::Ordering::Equal)
-            .then(a.im.partial_cmp(&b.im).unwrap_or(std::cmp::Ordering::Equal))
-    });
+    /* total_cmp: a NaN must not break the total order (sort panics) */
+    v.sort_by(|a, b| a.re.total_cmp(&b.re).then(a.im.total_cmp(&b.im)));
 }
 
 /// `numpy.logspace(start, stop, num)` (base 10).
