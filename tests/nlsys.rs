@@ -376,9 +376,9 @@ fn test_nlsys_empty_io() {
     assert_eq!(sys.output(0.0, &x, &[], None).unwrap(), vec![1.0, 2.0]);
     let t = linalg::linspace(0.0, 1.0, 50);
     let r = input_output_response(&sys, &t, &[], &x, &Default::default()).unwrap();
-    for i in 0..3 {
+    for (xi, x0) in r.states.iter().zip(x) {
         // python: atol=rtol=1e-3 (default integrator tolerances)
-        assert_close(r.states[i][49], x[i] * (-1f64).exp(), 1e-3, 1e-3, "x(1)");
+        assert_close(xi[49], x0 * (-1f64).exp(), 1e-3, 1e-3, "x(1)");
     }
 
     let sys = nlsys(Some(sysfn(|_t, x, u, _p| x.iter().map(|v| -v + u[0]).collect())), None, Params::new(), &IoOptions {
