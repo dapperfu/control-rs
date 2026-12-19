@@ -1,0 +1,130 @@
+[DOCUMENT]
+TITLE: SRS iosys: port of python-control control/iosys.py
+
+[REQUIREMENT]
+UID: SRS-IOSYS-001
+TITLE: InputOutputSystem
+STATEMENT: >>>
+control_rs::iosys SHALL provide struct/trait InputOutputSystem, a 1:1 port of python-control class ``InputOutputSystem`` from control/iosys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Base class for input/output systems.
+<<<
+COMMENT: >>>
+Ported from: control/iosys.py, InputOutputSystem
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-IOSYS-002
+TITLE: NamedSignal
+STATEMENT: >>>
+control_rs::iosys SHALL provide struct/trait NamedSignal, a 1:1 port of python-control class ``NamedSignal`` from control/iosys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Named signal with label-based access.
+<<<
+COMMENT: >>>
+Ported from: control/iosys.py, NamedSignal
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-IOSYS-003
+TITLE: issiso
+STATEMENT: >>>
+control_rs::iosys SHALL provide issiso, a 1:1 port of python-control function ``issiso(sys, strict=False)`` from control/iosys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Check to see if a system is single input, single output.
+<<<
+COMMENT: >>>
+Ported from: control/iosys.py, issiso
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-IOSYS-004
+TITLE: timebase
+STATEMENT: >>>
+control_rs::iosys SHALL provide timebase, a 1:1 port of python-control function ``timebase(sys, strict=True)`` from control/iosys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Return the timebase for a system.
+<<<
+COMMENT: >>>
+Ported from: control/iosys.py, timebase
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-IOSYS-005
+TITLE: common_timebase
+STATEMENT: >>>
+control_rs::iosys SHALL provide common_timebase, a 1:1 port of python-control function ``common_timebase(dt1, dt2)`` from control/iosys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Find the common timebase when interconnecting systems.
+<<<
+COMMENT: >>>
+Ported from: control/iosys.py, common_timebase
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-IOSYS-006
+TITLE: isdtime
+STATEMENT: >>>
+control_rs::iosys SHALL provide isdtime, a 1:1 port of python-control function ``isdtime(sys=None, strict=False, dt=None)`` from control/iosys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Check to see if a system is a discrete-time system.
+<<<
+COMMENT: >>>
+Ported from: control/iosys.py, isdtime
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-IOSYS-007
+TITLE: isctime
+STATEMENT: >>>
+control_rs::iosys SHALL provide isctime, a 1:1 port of python-control function ``isctime(sys=None, dt=None, strict=False)`` from control/iosys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Check to see if a system is a continuous-time system.
+<<<
+COMMENT: >>>
+Ported from: control/iosys.py, isctime
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-IOSYS-008
+TITLE: iosys_repr
+STATEMENT: >>>
+control_rs::iosys SHALL provide iosys_repr, a 1:1 port of python-control function ``iosys_repr(sys, format=None)`` from control/iosys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Return representation of an I/O system.
+<<<
+COMMENT: >>>
+Ported from: control/iosys.py, iosys_repr
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
