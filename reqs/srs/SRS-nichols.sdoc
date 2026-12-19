@@ -1,0 +1,48 @@
+[DOCUMENT]
+TITLE: SRS nichols: port of python-control control/nichols.py
+
+[REQUIREMENT]
+UID: SRS-NICHOLS-001
+TITLE: nichols_plot
+STATEMENT: >>>
+control_rs::nichols SHALL provide nichols_plot, a 1:1 port of python-control function ``nichols_plot(data, omega=None, *fmt, grid=None, title=None, ax=None, label=None, **kwargs)`` from control/nichols.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Nichols plot for a system.
+<<<
+COMMENT: >>>
+Ported from: control/nichols.py, nichols_plot
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-NICHOLS-002
+TITLE: nichols
+STATEMENT: >>>
+control_rs::nichols SHALL provide nichols, a 1:1 port of python-control alias ``nichols`` from control/nichols.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/nichols.py, nichols
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-NICHOLS-003
+TITLE: nichols_grid
+STATEMENT: >>>
+control_rs::nichols SHALL provide nichols_grid, a 1:1 port of python-control function ``nichols_grid(cl_mags=None, cl_phases=None, line_style='dotted', ax=None, label_cl_phases=True)`` from control/nichols.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Plot Nichols chart grid.
+<<<
+COMMENT: >>>
+Ported from: control/nichols.py, nichols_grid
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
