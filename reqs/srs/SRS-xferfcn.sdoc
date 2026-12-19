@@ -1,0 +1,82 @@
+[DOCUMENT]
+TITLE: SRS xferfcn: port of python-control control/xferfcn.py
+
+[REQUIREMENT]
+UID: SRS-XFERFCN-001
+TITLE: TransferFunction
+STATEMENT: >>>
+control_rs::xferfcn SHALL provide struct/trait TransferFunction, a 1:1 port of python-control class ``TransferFunction`` from control/xferfcn.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: TransferFunction(num, den[, dt])
+<<<
+COMMENT: >>>
+Ported from: control/xferfcn.py, TransferFunction
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-XFERFCN-002
+TITLE: tf
+STATEMENT: >>>
+control_rs::xferfcn SHALL provide tf, a 1:1 port of python-control function ``tf(*args, **kwargs)`` from control/xferfcn.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: tf(num, den[, dt])
+<<<
+COMMENT: >>>
+Ported from: control/xferfcn.py, tf
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-XFERFCN-003
+TITLE: zpk
+STATEMENT: >>>
+control_rs::xferfcn SHALL provide zpk, a 1:1 port of python-control function ``zpk(zeros, poles, gain, *args, **kwargs)`` from control/xferfcn.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: zpk(zeros, poles, gain[, dt])
+<<<
+COMMENT: >>>
+Ported from: control/xferfcn.py, zpk
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-XFERFCN-004
+TITLE: ss2tf
+STATEMENT: >>>
+control_rs::xferfcn SHALL provide ss2tf, a 1:1 port of python-control function ``ss2tf(*args, **kwargs)`` from control/xferfcn.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: ss2tf(sys)
+<<<
+COMMENT: >>>
+Ported from: control/xferfcn.py, ss2tf
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-XFERFCN-005
+TITLE: tfdata
+STATEMENT: >>>
+control_rs::xferfcn SHALL provide tfdata, a 1:1 port of python-control function ``tfdata(sys)`` from control/xferfcn.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Return transfer function data objects for a system.
+<<<
+COMMENT: >>>
+Ported from: control/xferfcn.py, tfdata
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
