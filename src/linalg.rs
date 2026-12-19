@@ -281,6 +281,12 @@ pub fn eigvals_generalized(a: MatRef<'_, f64>, e: MatRef<'_, f64>) -> Result<Vec
     if a.nrows() == 0 {
         return Ok(vec![]);
     }
+    /* faer 0.24 under-allocates the gevd workspace for a 1 x 1 pencil and
+     * panics; the eigenvalue of a scalar pencil is the quotient */
+    if a.nrows() == 1 {
+        let b = e[(0, 0)];
+        return Ok(vec![if b == 0.0 { c64::new(f64::INFINITY, 0.0) } else { c64::new(a[(0, 0)] / b, 0.0) }]);
+    }
     let g = a
         .generalized_eigen(e)
         .map_err(|e| Error::LinAlg(format!("{e:?}")))?;
