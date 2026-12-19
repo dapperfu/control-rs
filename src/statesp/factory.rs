@@ -27,6 +27,15 @@ pub fn ss(
 /// `ss(sys)`: convert any LTI system to state space and apply new names.
 pub fn ss_from(sys: &System, opts: &IoOptions) -> Result<StateSpace> {
     let mut s = sys.to_ss()?;
+    if let System::Tf(t) = sys {
+        // python: _convert_to_statespace(sys, use_prefix_suffix=not sys._generic_name_check())
+        let generic = t
+            .name()
+            .strip_prefix("sys[")
+            .and_then(|r| r.strip_suffix(']'))
+            .is_some_and(|d| !d.is_empty() && d.bytes().all(|c| c.is_ascii_digit()));
+        s.copy_names_from(t, if generic { None } else { Some("converted") });
+    }
     opts.apply(&mut s)?;
     Ok(s)
 }

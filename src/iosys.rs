@@ -189,6 +189,17 @@ pub fn process_signal_list(spec: &SignalSpec, prefix: &str) -> Vec<String> {
     }
 }
 
+/// Reject input/output names containing `.` (`_process_signal_list` with
+/// `allow_dot=False`; state names may contain dots).
+fn check_signal_names(v: &[String]) -> Result<()> {
+    match v.iter().find(|s| s.contains('.')) {
+        Some(s) => Err(Error::Value(format!(
+            "invalid signal name '{s}' ('.' not allowed)"
+        ))),
+        None => Ok(()),
+    }
+}
+
 /// Generic labels `prefix[0] .. prefix[n-1]`.
 pub fn generic_labels(prefix: &str, n: usize) -> Vec<String> {
     process_signal_list(&SignalSpec::Count(n), prefix)
@@ -410,6 +421,7 @@ pub trait InputOutputSystem {
     /// Rename inputs (`set_inputs`); the count may not change.
     fn set_inputs(&mut self, inputs: SignalSpec, prefix: &str) -> Result<()> {
         let v = process_signal_list(&inputs, prefix);
+        check_signal_names(&v)?;
         if v.len() != self.ninputs() {
             return Err(Error::Value(format!(
                 "number of inputs ({}) does not match system ({})",
@@ -423,6 +435,7 @@ pub trait InputOutputSystem {
     /// Rename outputs (`set_outputs`).
     fn set_outputs(&mut self, outputs: SignalSpec, prefix: &str) -> Result<()> {
         let v = process_signal_list(&outputs, prefix);
+        check_signal_names(&v)?;
         if v.len() != self.noutputs() {
             return Err(Error::Value(format!(
                 "number of outputs ({}) does not match system ({})",
