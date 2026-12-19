@@ -47,3 +47,50 @@ fn test_issys() {
     assert!(issys(&s));
     assert!(!issys(&1.0f64));
 }
+
+fn linspace(a: f64, b: f64, n: usize) -> Vec<f64> {
+    (0..n).map(|k| a + (b - a) * k as f64 / (n - 1) as f64).collect()
+}
+
+/// python check_unwrap_array: wrap with a floor modulo, unwrap, compare.
+fn check_unwrap_array(angle: &[f64], period: Option<f64>) {
+    let p = period.unwrap_or(2.0 * PI);
+    let wrapped: Vec<f64> = angle.iter().map(|x| x.rem_euclid(p)).collect();
+    let got = unwrap(&wrapped, period);
+    for (x, y) in got.iter().zip(angle) {
+        assert!((x - y).abs() < 1e-9 * y.abs().max(1.0), "{x} != {y}");
+    }
+}
+
+#[test]
+fn test_unwrap_increasing() {
+    check_unwrap_array(&linspace(0.0, 20.0, 50), None);
+}
+
+#[test]
+fn test_unwrap_decreasing() {
+    check_unwrap_array(&linspace(0.0, -20.0, 50), None);
+}
+
+#[test]
+fn test_unwrap_inc_degrees() {
+    check_unwrap_array(&linspace(0.0, 720.0, 50), Some(360.0));
+}
+
+#[test]
+fn test_unwrap_dec_degrees() {
+    check_unwrap_array(&linspace(0.0, -720.0, 50), Some(360.0));
+}
+
+#[test]
+fn test_unwrap_large_skips() {
+    close(&unwrap(&[0.0, 4.0 * PI, -2.0 * PI], None), &[0.0, 0.0, 0.0]);
+}
+
+#[test]
+fn test_unwrap_list() {
+    let got = unwrap(&[0.0, 2.2, 5.4, -0.4], Some(1.0));
+    for (x, y) in got.iter().zip([0.0, 0.2, 0.4, 0.6]) {
+        assert!((x - y).abs() < 1e-12, "{x} != {y}");
+    }
+}
