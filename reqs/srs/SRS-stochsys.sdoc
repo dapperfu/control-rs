@@ -1,0 +1,82 @@
+[DOCUMENT]
+TITLE: SRS stochsys: port of python-control control/stochsys.py
+
+[REQUIREMENT]
+UID: SRS-STOCHSYS-001
+TITLE: lqe
+STATEMENT: >>>
+control_rs::stochsys SHALL provide lqe, a 1:1 port of python-control function ``lqe(*args, symmetric_kwargs=None, **kwargs)`` from control/stochsys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: lqe(A, G, C, QN, RN, [, NN])
+<<<
+COMMENT: >>>
+Ported from: control/stochsys.py, lqe
+Reference (unverified, SSS-PROC-003): P. Benner, Contributions to the Numerical Solution of Algebraic Riccati Equations and Related Eigenvalue Problems, PhD thesis, TU Chemnitz-Zwickau, 1997
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STOCHSYS-002
+TITLE: dlqe
+STATEMENT: >>>
+control_rs::stochsys SHALL provide dlqe, a 1:1 port of python-control function ``dlqe(*args, symmetric_kwargs=None, **kwargs)`` from control/stochsys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: dlqe(A, G, C, QN, RN, [, N])
+<<<
+COMMENT: >>>
+Ported from: control/stochsys.py, dlqe
+Reference (unverified, SSS-PROC-003): P. Benner, Contributions to the Numerical Solution of Algebraic Riccati Equations and Related Eigenvalue Problems, PhD thesis, TU Chemnitz-Zwickau, 1997
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STOCHSYS-003
+TITLE: create_estimator_iosystem
+STATEMENT: >>>
+control_rs::stochsys SHALL provide create_estimator_iosystem, a 1:1 port of python-control function ``create_estimator_iosystem(sys, QN, RN, P0=None, G=None, C=None, control_indices=None, disturbance_indices=None, estimate_labels='xhat[{i}]', covariance_labels='P[{i},{j}]', measurement_labels=None, control_labels=None, inputs=None, outputs=None, states=None, symmetric_kwargs=None, **kwargs)`` from control/stochsys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Create an I/O system implementing a linear quadratic estimator.
+<<<
+COMMENT: >>>
+Ported from: control/stochsys.py, create_estimator_iosystem
+Reference (unverified, SSS-PROC-003): P. Benner, Contributions to the Numerical Solution of Algebraic Riccati Equations and Related Eigenvalue Problems, PhD thesis, TU Chemnitz-Zwickau, 1997
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STOCHSYS-004
+TITLE: white_noise
+STATEMENT: >>>
+control_rs::stochsys SHALL provide white_noise, a 1:1 port of python-control function ``white_noise(T, Q, dt=0)`` from control/stochsys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Generate a white noise signal with specified intensity.
+<<<
+COMMENT: >>>
+Ported from: control/stochsys.py, white_noise
+Reference (unverified, SSS-PROC-003): P. Benner, Contributions to the Numerical Solution of Algebraic Riccati Equations and Related Eigenvalue Problems, PhD thesis, TU Chemnitz-Zwickau, 1997
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STOCHSYS-005
+TITLE: correlation
+STATEMENT: >>>
+control_rs::stochsys SHALL provide correlation, a 1:1 port of python-control function ``correlation(T, X, Y=None, squeeze=True)`` from control/stochsys.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Compute the correlation of time signals.
+<<<
+COMMENT: >>>
+Ported from: control/stochsys.py, correlation
+Reference (unverified, SSS-PROC-003): P. Benner, Contributions to the Numerical Solution of Algebraic Riccati Equations and Related Eigenvalue Problems, PhD thesis, TU Chemnitz-Zwickau, 1997
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
