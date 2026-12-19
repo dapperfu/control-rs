@@ -23,6 +23,7 @@ pub mod modelsimp;
 pub mod sysnorm;
 pub mod robust;
 pub mod flatsys;
+pub mod nlsys;
 pub mod optimize;
 pub mod delay;
 pub mod dtime;
