@@ -650,3 +650,129 @@ fn test_duplicates() {
     let ic = nl::InterconnectedSystem::new(vec![sq("nlios1"), arc(siso_linsys()), sq("nlios2")], &[], &[], &[], None, &io0, None).unwrap();
     assert!(!ic.warnings.iter().any(|w| w.contains("duplicate")), "{:?}", ic.warnings);
 }
+
+fn ic_new(sys: Vec<nl::DynSys>, conns: &[Vec<nl::Spec>], inp: &[nl::SpecList], out: &[nl::SpecList]) -> nl::InterconnectedSystem {
+    nl::InterconnectedSystem::new(sys, conns, inp, out, None, &IoOptions::default(), None).unwrap()
+}
+
+/// TestIOSys.test_connect
+#[test]
+fn test_connect() {
+    let t = tvec();
+    let u = sin_u();
+    let x0 = [0.0; 4];
+    let s1 = arc(siso_linsys().with_name("iosys1").unwrap());
+    let s2 = arc(siso_linsys().with_name("iosys2").unwrap());
+    let lin_series = siso_linsys().mul(&siso_linsys()).unwrap();
+    let ser = ic_new(vec![s1.clone(), s2.clone()], &[vec![1.into(), 0.into()]], &[0.into()], &[1.into()]);
+    assert_y(&ios_y(&ser, &t, &u, &x0), &lti_y(&lin_series, &t, &u, &x0), 0.002);
+    assert!(isctime(Some(&ser), None, true).unwrap());
+    let fb = ic_new(
+        vec![s1, s2],
+        &[vec![1.into(), 0.into()], vec![0.into(), (1usize, 0usize, -1.0).into()]],
+        &[0.into()],
+        &[0.into()],
+    );
+    let lin_fb = siso_linsys().feedback(&siso_linsys(), -1.0).unwrap();
+    assert_y(&ios_y(&fb, &t, &u, &x0), &lti_y(&lin_fb, &t, &u, &x0), 0.002);
+}
+
+/// TestIOSys.test_connect_spec_variants (all parametrized cases)
+#[test]
+fn test_connect_spec_variants() {
+    use nl::{SigSpec, Spec, SpecList, SysSpec};
+    let t = tvec();
+    let u = sin_u();
+    let x0 = [0.0; 4];
+    let lti = lti_y(&siso_linsys().mul(&siso_linsys()).unwrap(), &t, &u, &x0);
+    let one = |v: Vec<Spec>| SpecList::Many(v);
+    let tup = |s: usize, i: usize| -> Spec { (s, i).into() };
+    let tupg = |s: usize, i: usize, g: f64| -> Spec { (s, i, g).into() };
+    type Case = (Vec<Vec<Spec>>, Vec<SpecList>, Vec<SpecList>);
+    let cases: Vec<Case> = vec![
+        (vec![vec![tup(1, 0), tupg(0, 0, 1.0)]], vec![one(vec![tupg(0, 0, 1.0)])], vec![one(vec![tupg(1, 0, 1.0)])]),
+        (vec![vec![tup(1, 0), tupg(0, 0, -1.0)]], vec![one(vec![tup(0, 0)])], vec![one(vec![tupg(1, 0, -1.0)])]),
+        (vec![vec![tup(1, 0), tup(0, 0)]], vec![one(vec![tup(0, 0)])], vec![one(vec![tup(1, 0)])]),
+        (vec![vec![tup(1, 0), tup(0, 0)]], vec![tup(0, 0).into()], vec![tup(1, 0).into()]),
+        (vec![vec!["sys2.u[0]".into(), "sys1.y[0]".into()]], vec!["sys1.u[0]".into()], vec!["sys2.y[0]".into()]),
+        (vec![vec!["sys2.u[0]".into(), "-sys1.y[0]".into()]], vec!["sys1.u[0]".into()], vec!["-sys2.y[0]".into()]),
+        (
+            vec![vec!["sys2.u[0]".into(), Spec::Tuple(SysSpec::Name("sys1".into()), Some(SigSpec::Name("y[0]".into())), None)]],
+            vec![tup(0, 0).into()],
+            vec![Spec::Tuple(SysSpec::Index(1), None, None).into()],
+        ),
+        (vec![vec![1.into(), 0.into()]], vec![0.into()], vec![1.into()]),
+    ];
+    for (c, i, o) in cases {
+        let s1 = arc(siso_linsys().with_name("sys1").unwrap());
+        let s2 = arc(siso_linsys().with_name("sys2").unwrap());
+        let ic = ic_new(vec![s1, s2], &c, &i, &o);
+        let y = ios_y(&ic, &t, &u, &x0);
+        assert_y(&y, &lti, 0.002);
+    }
+}
+
+fn discrete_siso() -> StateSpace {
+    siso_linsys().with_dt(Timebase::DiscreteUnspecified)
+}
+
+/// TestIOSys.test_discrete
+#[test]
+fn test_discrete() {
+    let t = tvec();
+    let lin = discrete_siso();
+    // dt=True: one sample per step, so integer sample times are used
+    let tt: Vec<f64> = (0..100).map(|k| k as f64).collect();
+    let u = vec![tt.iter().map(|t| t.sin()).collect::<Vec<f64>>()];
+    assert_y(&ios_y(&lin, &tt, &u, &[0.0, 0.0]), &lti_y(&lin, &tt, &u, &[0.0, 0.0]), 0.002);
+    let dt = t[1] - t[0];
+    let lin = mimo1().with_dt(Timebase::Discrete(dt));
+    assert_y(&ios_y(&lin, &t, &sincos_u(), &[0.0; 2]), &lti_y(&lin, &t, &sincos_u(), &[0.0; 2]), 0.002);
+}
+
+/// TestIOSys.test_discrete_iosys
+#[test]
+fn test_discrete_iosys() {
+    let nld = nl::nlsys(
+        Some(nl::sysfn(|_t, x, u, p| vec![p["a00"] * x[0] + p["a01"] * x[1], p["a11"] * x[1] + u[0]])),
+        Some(nl::sysfn(|_t, x, _u, _p| vec![x[0]])),
+        Params::new(),
+        &IoOptions { inputs: Some(1.into()), outputs: Some(1.into()), states: Some(2.into()), dt: Some(Timebase::DiscreteUnspecified), ..Default::default() },
+    )
+    .unwrap();
+    let p: Params = [("a00", -1.0), ("a01", 1.0), ("a11", -2.0)].iter().map(|(k, v)| (k.to_string(), *v)).collect();
+    let tt: Vec<f64> = (0..100).map(|k| k as f64).collect();
+    let u = vec![tt.iter().map(|t| t.sin()).collect::<Vec<f64>>()];
+    let y = nl::input_output_response(&nld, &tt, &u, &[0.0, 0.0], &IoResponseOptions { params: Some(p), ..Default::default() }).unwrap().outputs;
+    assert_y(&y, &lti_y(&discrete_siso(), &tt, &u, &[0.0, 0.0]), 0.002);
+}
+
+/// test_nonuniform_timepts (all parametrized sizes)
+#[test]
+fn test_nonuniform_timepts() {
+    for (ns, ni, no) in [(2, 1, 1), (4, 2, 3), (0, 1, 1), (0, 3, 2)] {
+        let sys = if ns > 0 {
+            rss(ns, no, ni, &RssOptions { seed: Some(7), ..Default::default() }).unwrap()
+        } else {
+            let d = control_rs::Mat::from_fn(no, ni, |i, j| 0.1 + 0.3 * i as f64 + 0.2 * j as f64);
+            StateSpace::new(control_rs::Mat::zeros(0, 0), control_rs::Mat::zeros(0, ni), control_rs::Mat::zeros(no, 0), d).unwrap()
+        };
+        let unifpts: Vec<f64> = (0..=10).map(|k| k as f64).collect();
+        let uniform = vec![vec![1.0, 2.0, 3.0, 2.0, 1.0, -1.0, -3.0, -5.0, -7.0, -3.0, 1.0]; ni];
+        let x0 = vec![0.0; ns];
+        let y_unif = ios_y(&sys, &unifpts, &uniform, &x0);
+        let noufpts = [0.0, 2.0, 4.0, 8.0, 10.0];
+        let nonunif = vec![vec![1.0, 3.0, 1.0, -7.0, 1.0]; ni];
+        let y_nouf = ios_y(&sys, &noufpts, &nonunif, &x0);
+        let pick: Vec<Vec<f64>> = y_unif.iter().map(|r| [0, 2, 4, 8, 10].iter().map(|&k| r[k]).collect()).collect();
+        // python: decimal=6
+        assert_y(&pick, &y_nouf, 1.5e-6);
+        let y_even = nl::input_output_response(&sys, &noufpts, &nonunif, &x0, &IoResponseOptions {
+            evaluation_times: Some(unifpts.clone()),
+            ..Default::default()
+        })
+        .unwrap()
+        .outputs;
+        assert_y(&y_unif, &y_even, 1.5e-6);
+    }
+}
