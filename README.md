@@ -22,6 +22,65 @@ calling a control library where memory safety, no Python runtime, no GIL, and
 fast small-system calls matter more than terse syntax. An agent does not mind
 writing the option struct.
 
+### Same problem, three languages
+
+LQR design for `ẋ = [0 1; -2 -3]x + [0; 1]u`, `y = [1 0]x`, with
+`Q = diag(10, 1)`, `R = 1`, then the closed-loop step response.
+
+**MATLAB**
+
+```matlab
+A = [0 1; -2 -3];  B = [0; 1];  C = [1 0];  D = 0;
+K = lqr(A, B, diag([10 1]), 1);
+[y, t] = step(ss(A - B*K, B, C, D));
+```
+
+**python-control**
+
+```python
+import numpy as np
+import control as ct
+
+A = np.array([[0, 1], [-2, -3]]); B = np.array([[0], [1]]); C = [[1, 0]]; D = 0
+K, S, E = ct.lqr(A, B, np.diag([10, 1]), 1)
+resp = ct.step_response(ct.ss(A - B @ K, B, C, D))
+```
+
+**control-rs** ([examples/lqr_step.rs](examples/lqr_step.rs))
+
+```rust
+use control_rs::iosys::IoOptions;
+use control_rs::linalg::{diag, mat};
+use control_rs::lti::System;
+use control_rs::statefbk::{LqrOptions, lqr};
+use control_rs::statesp::ss;
+use control_rs::timeresp::{StepResponseOptions, step_response};
+
+fn main() -> control_rs::error::Result<()> {
+    let a = mat(&[&[0.0, 1.0], &[-2.0, -3.0]])?;
+    let b = mat(&[&[0.0], &[1.0]])?;
+    let c = mat(&[&[1.0, 0.0]])?;
+    let d = mat(&[&[0.0]])?;  // no scalar shorthand: D must be a 1x1 matrix
+    let q = diag(&[10.0, 1.0]);
+    let r = mat(&[&[1.0]])?;  // likewise R
+
+    // Borrowed views, an explicit `None` for the cross term N, and an options struct
+    // replace Python's positional/keyword defaults.
+    let (k, _s, _e) = lqr(a.as_ref(), b.as_ref(), q.as_ref(), r.as_ref(), None, &LqrOptions::default())?;
+    let acl = &a - &b * &k;
+    let sys: System = ss(acl, b, c, d, &IoOptions::default())?.into();
+    let resp = step_response(&sys, None, &StepResponseOptions::default())?;
+    Ok(())
+}
+```
+
+The math lines are the same. The Rust version adds six `use` lines, float
+literals everywhere (`0.0`, not `0`), a matrix for every scalar, `?` on each
+fallible call, `.as_ref()` borrows, explicit `None` for every optional argument,
+a `Default` options struct per call, and an `.into()` to the `System` enum.
+Rust and python-control give the same `K = [1.7417, 0.6720]` and the same
+time vector. The MATLAB snippet was not run here.
+
 ## Goals
 
 - **Behavioral parity.** Match python-control results within a normwise
