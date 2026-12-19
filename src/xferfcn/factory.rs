@@ -14,8 +14,7 @@ use crate::statesp::StateSpace;
 pub fn tf(num: PolyMatrix, den: PolyMatrix, opts: &IoOptions) -> Result<TransferFunction> {
     let den = if den.len() == 1
         && den[0].len() == 1
-        && den[0][0].len() == 1
-        && num.iter().flatten().map(|p| p.len()).sum::<usize>() > 1
+        && num.iter().map(|r| r.len()).sum::<usize>() > 1
     {
         num.iter()
             .map(|r| r.iter().map(|_| den[0][0].clone()).collect())

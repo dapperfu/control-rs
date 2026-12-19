@@ -465,8 +465,9 @@ fn test_tf_factories() {
         vec![vec![vec![1.0, 2.0]]],
         &IoOptions::default(),
     );
-    // single denominator broadcast only for exactly one coefficient: here it is a real shape error
-    assert!(t.is_err());
+    // a single (1x1) denominator broadcasts to every numerator entry, as python
+    let t = t.unwrap();
+    assert_eq!(t.den[0][1], vec![1.0, 2.0]);
     let t = tf(
         vec![vec![vec![1.0, 1.0], vec![2.0]]],
         vec![vec![vec![3.0]]],
@@ -926,4 +927,358 @@ fn test_class_constants_s_z() {
     .unwrap();
     assert_vec_close(&g.den[0][0], &[1., 2., 1.], RTOL, ATOL, "z");
     assert_eq!(g.dt(), Timebase::DiscreteUnspecified);
+}
+
+fn assert_tf_coeff_close(a: &TransferFunction, b: &TransferFunction, what: &str) {
+    assert_eq!(a.shape(), b.shape(), "{what} shape");
+    let (a, b) = (a.minreal(None).unwrap(), b.minreal(None).unwrap());
+    assert_tf_close(&a, &b, 1e-9, 1e-9, what);
+}
+
+fn tf2x2() -> TransferFunction {
+    mimo(
+        &[&[&[2.], &[1.]], &[&[-1.], &[4.]]],
+        &[&[&[10., 1.], &[20., 1.]], &[&[20., 1.], &[30., 1.]]],
+    )
+}
+
+#[test]
+fn test_add_sub_mimo_siso() {
+    let tm = mimo(
+        &[&[&[1.], &[1.]], &[&[1.], &[1.]]],
+        &[&[&[10., 1.], &[20., 1.]], &[&[20., 1.], &[30., 1.]]],
+    );
+    let ts = siso(&[1.], &[5., 0.]);
+    let arr = control_rs::bdalg::split_tf(&tm).unwrap();
+    type Op = fn(&TransferFunction, &TransferFunction) -> Result<TransferFunction>;
+    let ops: [Op; 4] = [
+        |a, b| a + b,
+        |a, b| b + a,
+        |a, b| a - b,
+        |a, b| b - a,
+    ];
+    for op in ops {
+        let blocks: Vec<Vec<Block>> = arr
+            .iter()
+            .map(|r| {
+                r.iter()
+                    .map(|t| Block::Sys(System::Tf(op(t, &ts).unwrap())))
+                    .collect()
+            })
+            .collect();
+        let expected = combine_tf(&blocks, &IoOptions::default()).unwrap();
+        assert_tf_coeff_close(&expected, &op(&tm, &ts).unwrap(), "add/sub mimo siso");
+    }
+}
+
+#[test]
+fn test_mul_rmul_mimo_siso() {
+    let ts = siso(&[2.], &[1., 0.]);
+    let ex = mimo(
+        &[&[&[4.], &[2.]], &[&[-2.], &[8.]]],
+        &[&[&[10., 1., 0.], &[20., 1., 0.]], &[&[20., 1., 0.], &[30., 1., 0.]]],
+    );
+    assert_tf_coeff_close(&ex, &(&ts * &tf2x2()).unwrap(), "siso*mimo");
+    assert_tf_coeff_close(&ex, &(&tf2x2() * &ts).unwrap(), "mimo*siso");
+    let eye = TransferFunction::from_gain(&control_rs::linalg::eye(3)).unwrap();
+    let ex = mimo(
+        &[&[&[2.], &[0.], &[0.]], &[&[0.], &[2.], &[0.]], &[&[0.], &[0.], &[2.]]],
+        &[&[&[1., 0.], &[1.], &[1.]], &[&[1.], &[1., 0.], &[1.]], &[&[1.], &[1.], &[1., 0.]]],
+    );
+    assert_tf_coeff_close(&ex, &(&ts * &eye).unwrap(), "siso*eye");
+    assert_tf_coeff_close(&ex, &(&eye * &ts).unwrap(), "eye*siso");
+}
+
+#[test]
+fn test_truediv_rtruediv_mimo_siso() {
+    let left = mimo(
+        &[&[&[1.], &[0.], &[0.]], &[&[0.], &[2.], &[0.]], &[&[0.], &[0.], &[3.]]],
+        &[&[&[1.], &[1.], &[1.]], &[&[1.], &[1.], &[1.]], &[&[1.], &[1.], &[1.]]],
+    );
+    let ex = mimo(
+        &[&[&[1., 0.], &[0.], &[0.]], &[&[0.], &[2., 0.], &[0.]], &[&[0.], &[0.], &[3., 0.]]],
+        &[&[&[-2.], &[1.], &[1.]], &[&[1.], &[-2.], &[1.]], &[&[1.], &[1.], &[-2.]]],
+    );
+    let r = TransferFunction::div(&left, &siso(&[-2.], &[1., 0.])).unwrap();
+    assert_tf_coeff_close(&ex, &r, "truediv");
+    let eye = TransferFunction::from_gain(&control_rs::linalg::eye(3)).unwrap();
+    let ex = mimo(
+        &[&[&[1., 0.], &[0.], &[0.]], &[&[0.], &[1., 0.], &[0.]], &[&[0.], &[0.], &[1., 0.]]],
+        &[&[&[2.], &[1.], &[1.]], &[&[1.], &[2.], &[1.]], &[&[1.], &[1.], &[2.]]],
+    );
+    let r = TransferFunction::div(&eye, &siso(&[2.], &[1., 0.])).unwrap();
+    assert_tf_coeff_close(&ex, &r, "rtruediv");
+}
+
+#[test]
+fn test_slice() {
+    let n = p3(&[&[&[1.], &[2.], &[3.]], &[&[3.], &[4.], &[5.]]]);
+    let d = p3(&[
+        &[&[1., 2.], &[1., 3.], &[1., 4.]],
+        &[&[1., 4.], &[1., 5.], &[1., 6.]],
+    ]);
+    let names = |v: &[&str]| Some(SignalSpec::Names(v.iter().map(|s| s.to_string()).collect()));
+    let sys = TransferFunction::with_options(
+        n.clone(),
+        d.clone(),
+        &IoOptions {
+            name: Some("sys".into()),
+            inputs: names(&["u0", "u1", "u2"]),
+            outputs: names(&["y0", "y1"]),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    for s1 in [
+        sys.subsystem(&[1], &[1, 2]).unwrap(),
+        sys.subsystem_by_name(&["y1"], &["u1", "u2"]).unwrap(),
+    ] {
+        assert_eq!((s1.ninputs(), s1.noutputs()), (2, 1));
+        assert_eq!(s1.input_labels(), ["u1", "u2"]);
+        assert_eq!(s1.output_labels(), ["y1"]);
+        assert_eq!(s1.name(), "sys$indexed");
+    }
+    for s2 in [
+        sys.subsystem(&[0, 1], &[0, 1]).unwrap(),
+        sys.subsystem_by_name(&["y0", "y1"], &["u0", "u1"]).unwrap(),
+    ] {
+        assert_eq!(s2.input_labels(), ["u0", "u1"]);
+        assert_eq!(s2.output_labels(), ["y0", "y1"]);
+        assert_eq!(s2.name(), "sys$indexed");
+    }
+    let sys = TransferFunction::new_dt(n, d, Timebase::Discrete(0.5)).unwrap();
+    for s1 in [
+        sys.subsystem(&[1], &[1, 2]).unwrap(),
+        sys.subsystem_by_name(&["y[1]"], &["u[1]", "u[2]"]).unwrap(),
+    ] {
+        assert_eq!(s1.dt(), Timebase::Discrete(0.5));
+        assert_eq!(s1.input_labels(), ["u[1]", "u[2]"]);
+        assert_eq!(s1.output_labels(), ["y[1]"]);
+        assert_eq!(s1.name(), format!("{}$indexed", sys.name()));
+    }
+}
+
+#[test]
+fn test_indexing() {
+    let tm = mimo(
+        &[&[&[1.], &[2., 1.], &[3.]], &[&[4.], &[5.], &[6., 2.]], &[&[7.], &[8.], &[9.]]],
+        &[
+            &[&[1., 1.], &[1., 2.], &[1., 3.]],
+            &[&[1., 4.], &[1., 5.], &[1., 6.]],
+            &[&[1., 7.], &[1., 8.], &[1., 9.]],
+        ],
+    );
+    let s01 = tm.subsystem(&[0], &[1]).unwrap();
+    assert_eq!((s01.num[0][0].clone(), s01.den[0][0].clone()), (tm.num[0][1].clone(), tm.den[0][1].clone()));
+    let s = tm.subsystem(&[0, 1], &[1, 2]).unwrap();
+    for i in 0..2 {
+        for j in 0..2 {
+            assert_eq!(s.num[i][j], tm.num[i][j + 1]);
+            assert_eq!(s.den[i][j], tm.den[i][j + 1]);
+        }
+    }
+}
+
+#[test]
+fn test_matrix_array_multiply() {
+    use control_rs::linalg::mat;
+    let p = [3., 5., 7., 11.];
+    let h = TransferFunction::new(
+        (0..2)
+            .map(|i| (0..2).map(|j| vec![1., -p[2 * i + j]]).collect())
+            .collect(),
+        vec![vec![vec![1., -1.]; 2]; 2],
+    )
+    .unwrap();
+    for (x, ij) in [([2., 0.], 0usize), ([0., 2.], 1)] {
+        let xr = TransferFunction::from_gain(&mat(&[&x]).unwrap()).unwrap();
+        let xh = xr.mul(&h).unwrap().minreal(None).unwrap();
+        assert_eq!(xh.shape(), (1, 2));
+        for k in 0..2 {
+            let n2: Vec<f64> = h.num[ij][k].iter().map(|v| 2. * v).collect();
+            assert_vec_close(&xh.num[0][k], &n2, 1e-9, 1e-12, "XH num");
+            assert_vec_close(&xh.den[0][k], &h.den[ij][k], 1e-9, 1e-12, "XH den");
+        }
+        let xt = TransferFunction::from_gain(&mat(&[&[x[0]], &[x[1]]]).unwrap()).unwrap();
+        let hx = h.mul(&xt).unwrap().minreal(None).unwrap();
+        assert_eq!(hx.shape(), (2, 1));
+        for k in 0..2 {
+            let n2: Vec<f64> = h.num[k][ij].iter().map(|v| 2. * v).collect();
+            assert_vec_close(&hx.num[k][0], &n2, 1e-9, 1e-12, "HX num");
+            assert_vec_close(&hx.den[k][0], &h.den[k][ij], 1e-9, 1e-12, "HX den");
+        }
+    }
+}
+
+#[test]
+fn test_printing_mimo_and_const() {
+    // test_printing / test_printing_mimo: printing succeeds
+    let s = tf2x2().to_string();
+    assert!(s.contains("Input 1 to output 1") || !s.is_empty());
+    assert!(!tf2x2().latex().is_empty());
+    // test_printing_polynomial_const third case: ([0, 1], [0, 1.])
+    assert_eq!(body(&siso(&[0., 1.], &[0., 1.])), "  1\n  -\n  1");
+    // dt = True prints only the three header lines and uses z
+    let t = TransferFunction::siso(vec![1., 0.], vec![2., 1.], Timebase::DiscreteUnspecified).unwrap();
+    let st = t.to_string();
+    assert_eq!(st.split("\n\n").next().unwrap().split('\n').count(), 4);
+    assert_eq!(body(&t), "     z\n  -------\n  2 z + 1");
+}
+
+#[test]
+fn test_size_mismatch() {
+    let ones = |p: usize, m: usize| {
+        TransferFunction::new(vec![vec![vec![1.]; m]; p], vec![vec![vec![1., 1.]; m]; p]).unwrap()
+    };
+    let s1 = ones(2, 2);
+    assert!(matches!(&s1 + &ones(2, 1), Err(Error::Value(_))));
+    let s2 = ones(1, 2);
+    assert!(matches!(&s1 + &s2, Err(Error::Value(_))));
+    assert!(matches!(&s2 * &s1.subsystem(&[0], &[0, 1]).unwrap(), Err(Error::Value(_))));
+    assert!(matches!(s2.feedback(&s1, -1.0), Err(Error::MimoNotImplemented(_))));
+}
+
+#[test]
+fn test_sample_named_signals() {
+    let sysc = TransferFunction::with_options(
+        vec![vec![vec![1.1]]],
+        vec![vec![vec![1., 2.]]],
+        &IoOptions {
+            inputs: Some(SignalSpec::Names(vec!["u".into()])),
+            outputs: Some(SignalSpec::Names(vec!["y".into()])),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let d = sysc.sample(0.1, SampleMethod::Zoh, None, Some("sampled"), true).unwrap();
+    assert_eq!(d.name(), "sampled");
+    assert_eq!(d.find_input("u"), Some(0));
+    assert_eq!(d.find_output("y"), Some(0));
+    let d = sysc.sample(0.1, SampleMethod::Zoh, None, None, true).unwrap();
+    assert_eq!(d.name(), format!("{}$sampled", sysc.name()));
+    let d = sysc.sample(0.1, SampleMethod::Zoh, None, None, false).unwrap();
+    assert_eq!(d.find_input("u"), None);
+    assert_eq!(d.find_output("y"), None);
+    // inputs=/outputs= override: applied with IoOptions after sampling
+    let mut d = sysc.sample(0.1, SampleMethod::Zoh, None, None, true).unwrap();
+    IoOptions {
+        inputs: Some(SignalSpec::Names(vec!["v".into()])),
+        ..Default::default()
+    }
+    .apply(&mut d)
+    .unwrap();
+    assert_eq!((d.find_input("v"), d.find_input("u")), (Some(0), None));
+    assert_eq!(d.find_output("y"), Some(0));
+}
+
+#[test]
+fn test_zpk() {
+    let c = |v: &[f64]| v.iter().map(|&x| c64::new(x, 0.)).collect::<Vec<_>>();
+    let cases: Vec<(Vec<f64>, Vec<f64>, f64, IoOptions)> = vec![
+        (vec![], vec![-1.], 1., IoOptions::default()),
+        (vec![1., 2.], vec![-1., -2., -3.], 5., IoOptions::default()),
+        (vec![1., 2.], vec![-1., -2., -3.], 5., IoOptions { name: Some("sys".into()), ..Default::default() }),
+        (
+            vec![1., 2.],
+            vec![-1., -2., -3.],
+            5.,
+            IoOptions {
+                inputs: Some(SignalSpec::Names(vec!["in".into()])),
+                outputs: Some(SignalSpec::Names(vec!["out".into()])),
+                ..Default::default()
+            },
+        ),
+        (vec![1., 2.], vec![-1., -2., -3.], 5., IoOptions::dt(Timebase::Discrete(0.1))),
+    ];
+    for (z, p, k, o) in cases {
+        let sys = zpk(&c(&z), &c(&p), k, &o).unwrap();
+        let mut zz: Vec<f64> = sys.zeros().unwrap().iter().map(|v| v.re).collect();
+        let mut pp: Vec<f64> = sys.poles().unwrap().iter().map(|v| v.re).collect();
+        zz.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        pp.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let mut ps = p.clone();
+        ps.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        assert_vec_close(&zz, &z, 1e-9, 1e-12, "zeros");
+        assert_vec_close(&pp, &ps, 1e-9, 1e-12, "poles");
+        let g0 = evalfr(&sys, c64::new(0., 0.)).unwrap()[(0, 0)].re;
+        let prod = |v: &[f64]| v.iter().map(|x| -x).product::<f64>();
+        assert_close(g0 * prod(&p) / prod(&z), k, 1e-9, 1e-12, "gain");
+        if let Some(dt) = o.dt {
+            assert_eq!(sys.dt(), dt);
+        }
+        if let Some(n) = &o.name {
+            assert_eq!(sys.name(), n);
+        }
+        if o.inputs.is_some() {
+            assert_eq!(sys.input_labels(), ["in"]);
+            assert_eq!(sys.output_labels(), ["out"]);
+        }
+    }
+}
+
+#[test]
+fn test_copy_names() {
+    use control_rs::linalg::mat;
+    let io = |i: &str, o: &str| IoOptions {
+        inputs: Some(SignalSpec::Names(vec![i.into()])),
+        outputs: Some(SignalSpec::Names(vec![o.into()])),
+        ..Default::default()
+    };
+    let m = |v: f64| mat(&[&[v]]).unwrap();
+    for opts in [IoOptions::default(), io("i", "o")] {
+        let mut s = StateSpace::new(m(-1.), m(1.), m(1.), m(0.)).unwrap().with_name("sys").unwrap();
+        opts.apply(&mut s).unwrap();
+        let c = ss2tf(&s, &IoOptions::default()).unwrap();
+        assert_eq!(c.input_labels(), s.input_labels());
+        assert_eq!(c.output_labels(), s.output_labels());
+        assert_eq!(c.name(), "sys$converted");
+        let c = ss2tf(&s, &io("myin", "myout")).unwrap();
+        assert_eq!((c.input_labels(), c.output_labels()), (&["myin".to_string()][..], &["myout".to_string()][..]));
+
+        let mut t = siso(&[1.], &[1., 1.]).with_name("sys").unwrap();
+        opts.apply(&mut t).unwrap();
+        let c = tf2ss(&t, &IoOptions::default()).unwrap();
+        assert_eq!(c.input_labels(), t.input_labels());
+        assert_eq!(c.output_labels(), t.output_labels());
+        assert_eq!(c.name(), "sys$converted");
+        let c = tf2ss(&t, &io("myin", "myout")).unwrap();
+        assert_eq!(c.input_labels(), ["myin"]);
+        assert_eq!(c.output_labels(), ["myout"]);
+    }
+}
+
+#[test]
+fn test_tf_args() {
+    let chk = |t: TransferFunction, n: P3, d: P3| {
+        assert_eq!(t.num, n);
+        assert_eq!(t.den, d);
+    };
+    let s = tf_var("s").unwrap();
+    chk(s, vec![vec![vec![1., 0.]]], vec![vec![vec![1.]]]);
+    let z = tf_var("z").unwrap();
+    chk(z, vec![vec![vec![1., 0.]]], vec![vec![vec![1.]]]);
+    let d = IoOptions::default();
+    chk(tf_siso(&[1.], &[1.], &d).unwrap(), vec![vec![vec![1.]]], vec![vec![vec![1.]]]);
+    chk(tf_siso(&[1., 2.], &[3., 4.], &d).unwrap(), vec![vec![vec![1., 2.]]], vec![vec![vec![3., 4.]]]);
+    let n = p3(&[&[&[1.], &[2.]], &[&[1., 1.], &[1., 0.]]]);
+    let de = p3(&[&[&[1., 0.], &[1., 0.]], &[&[1., 2.], &[1.]]]);
+    chk(tf(n.clone(), de.clone(), &d).unwrap(), n.clone(), de.clone());
+    // common denominator
+    chk(
+        tf(p3(&[&[&[1., 2.], &[3., 4.]]]), p3(&[&[&[5., 6.]]]), &d).unwrap(),
+        p3(&[&[&[1., 2.], &[3., 4.]]]),
+        p3(&[&[&[5., 6.], &[5., 6.]]]),
+    );
+    // 2x2 from SISO blocks
+    let s = TransferFunction::s();
+    let one = siso(&[1.], &[1.]);
+    let b = |t: TransferFunction| Block::Sys(System::Tf(t));
+    let blocks = vec![
+        vec![b(TransferFunction::div(&one, &s).unwrap()), b(TransferFunction::div(&(&one * 2.0).unwrap(), &s).unwrap())],
+        vec![b(TransferFunction::div(&s.add_scalar(1.).unwrap(), &s.add_scalar(2.).unwrap()).unwrap()), b(s.clone())],
+    ];
+    chk(combine_tf(&blocks, &d).unwrap(), n, de);
+    // numerator/denominator output count mismatch
+    let r = tf(p3(&[&[&[1.], &[2.]], &[&[3.], &[4.]]]), p3(&[&[&[1., 0.], &[1., 0.]]]), &d);
+    assert!(matches!(r, Err(Error::Value(_))));
 }

@@ -37,6 +37,12 @@ pub fn ss_from(sys: &System, opts: &IoOptions) -> Result<StateSpace> {
 /// Reference: python-control/control/statesp.py, tf2ss
 pub fn tf2ss(sys: &TransferFunction, opts: &IoOptions) -> Result<StateSpace> {
     let mut s = StateSpace::from_tf(sys)?;
+    let generic = sys.io.name.starts_with("sys[") && sys.io.name.ends_with(']');
+    s.io.name = if generic {
+        crate::iosys::generic_system_name()
+    } else {
+        crate::iosys::extended_system_name(&sys.io.name, "", "", Some("converted"))
+    };
     opts.apply(&mut s)?;
     Ok(s)
 }
