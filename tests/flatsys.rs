@@ -181,7 +181,8 @@ fn check_endpoints(traj: &SystemTrajectory, tf: f64, x0: &[f64], u0: &[f64], xf:
 /// Simulate the system with the trajectory's inputs and compare the states.
 fn check_simulation(sys: &dyn control_rs::nlsys::NlDynamics, traj: &SystemTrajectory, tf: f64, x0: &[f64], atol: f64, rtol: f64) {
     use control_rs::nlsys::{IoResponseOptions, input_output_response};
-    let t = control_rs::linalg::linspace(0.0, tf, 100);
+    // 200 points (python bspline_test); input interpolation error dominates
+    let t = control_rs::linalg::linspace(0.0, tf, 200);
     let (xd, ud) = traj.eval(&t).unwrap();
     let mut o = IoResponseOptions::default();
     o.solve_ivp.rtol = 1e-9;
@@ -380,5 +381,33 @@ fn test_flat_default_output() {
     let r2 = input_output_response(plain.as_ref(), &t, &u1, &x0, &IoResponseOptions::default()).unwrap();
     for i in 0..2 {
         assert_vec_close(&r1.outputs[i], &r2.outputs[i], 0.0, 1.5e-6, "y");
+    }
+}
+
+/// bspline_test.py::test_double_integrator
+#[test]
+fn test_bspline_double_integrator() {
+    let sys = ss(mat(&[&[-1.0, 1.0], &[0.0, -2.0]]).unwrap(), mat(&[&[0.0], &[1.0]]).unwrap(), mat(&[&[1.0, 0.0]]).unwrap(), mat(&[&[0.0]]).unwrap(), &IoOptions::default()).unwrap();
+    let fsys: Arc<dyn Flat> = Arc::new(LinearFlatSystem::new(&sys, &IoOptions::default()).unwrap());
+    for (xf, uf, tf) in [([1.0, 0.0], [0.0], 2.0), ([0.0, 1.0], [0.0], 3.0), ([1.0, 1.0], [1.0], 4.0)] {
+        let basis = Arc::new(BSplineFamily::new(&[0.0, tf / 2.0, tf], &[4], Some(&[2]), None).unwrap());
+        let traj = point_to_point(fsys.clone(), &[tf], &[0.0, 0.0], &[0.0], &xf, &uf, &FlatTrajectoryOptions { basis: Some(basis), ..Default::default() }).unwrap();
+        check_endpoints(&traj, tf, &[0.0, 0.0], &[0.0], &xf, &uf, 1.5e-6);
+        check_simulation(&sys, &traj, tf, &[0.0, 0.0], 1.5e-3, 0.0);
+    }
+}
+
+/// bspline_test.py::test_kinematic_car and test_kinematic_car_multivar
+#[test]
+fn test_bspline_kinematic_car() {
+    let car = Arc::new(vehicle_flat());
+    let (x0, u0, xf, uf) = ([0.0, -2.0, 0.0], [10.0, 0.0], [100.0, 2.0, 0.0], [10.0, 0.0]);
+    let bases = [
+        BSplineFamily::new(&[0.0, 5.0, 10.0], &[5], Some(&[3]), None).unwrap(),
+        BSplineFamily::new(&[0.0, 5.0, 10.0], &[5, 6], Some(&[3, 4]), Some(2)).unwrap(),
+    ];
+    for b in bases {
+        let traj = point_to_point(car.clone(), &[10.0], &x0, &u0, &xf, &uf, &FlatTrajectoryOptions { basis: Some(Arc::new(b)), ..Default::default() }).unwrap();
+        check_endpoints(&traj, 10.0, &x0, &u0, &xf, &uf, 1.5e-6);
     }
 }
