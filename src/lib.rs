@@ -20,6 +20,7 @@ pub mod xferfcn;
 pub mod bdalg;
 pub mod canonical;
 pub mod sysnorm;
+pub mod robust;
 pub mod flatsys;
 pub mod optimize;
 pub mod delay;
