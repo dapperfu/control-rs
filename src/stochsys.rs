@@ -40,7 +40,8 @@ fn check_symmetric(m: MatRef<'_, f64>, name: &str, tol: Option<(f64, f64)>) -> R
     if m.nrows() != m.ncols() {
         return Err(Error::Dimension(format!("{name} must be a square matrix")));
     }
-    let (rtol, atol) = tol.unwrap_or((1e-5, 1e-8));
+    // scipy.linalg.issymmetric default: exact symmetry
+    let (rtol, atol) = tol.unwrap_or((0.0, 0.0));
     let sym = (0..m.nrows())
         .all(|i| (0..m.ncols()).all(|j| (m[(i, j)] - m[(j, i)]).abs() <= atol + rtol * m[(j, i)].abs()));
     if !sym {

@@ -215,3 +215,83 @@ fn correlation_fixture() {
     let short = Mat::<f64>::zeros(1, 3);
     assert!(correlation(&t, short.as_ref(), None).is_err());
 }
+
+fn near_symmetric() -> Mat<f64> {
+    mat(&[&[1.0, 0.2], &[0.2 + 1e-15, 1.0]]).unwrap()
+}
+
+#[test]
+fn test_lqe_symmetric_kwargs() {
+    let a = mat(&[&[-1.0, 0.0], &[0.0, -2.0]]).unwrap();
+    let (g, c, rn) = (eye(2), eye(2), eye(2));
+    let o = LqeOptions { method: Some("scipy".into()), ..Default::default() };
+    let r = lqe(a.as_ref(), g.as_ref(), c.as_ref(), near_symmetric().as_ref(), rn.as_ref(), None, &o);
+    assert!(matches!(r, Err(control_rs::Error::Argument(m)) if m.contains("symmetric")));
+    let o = LqeOptions { symmetric_tol: Some((1e-12, 0.0)), ..o };
+    assert!(lqe(a.as_ref(), g.as_ref(), c.as_ref(), near_symmetric().as_ref(), rn.as_ref(), None, &o).is_ok());
+}
+
+#[test]
+fn test_dlqe_symmetric_kwargs() {
+    let a = mat(&[&[0.5, 0.0], &[0.0, 0.4]]).unwrap();
+    let (g, c, rn) = (eye(2), eye(2), eye(2));
+    let o = LqeOptions { method: Some("scipy".into()), ..Default::default() };
+    let r = dlqe(a.as_ref(), g.as_ref(), c.as_ref(), near_symmetric().as_ref(), rn.as_ref(), None, &o);
+    assert!(matches!(r, Err(control_rs::Error::Argument(m)) if m.contains("symmetric")));
+    let o = LqeOptions { symmetric_tol: Some((1e-12, 0.0)), ..o };
+    assert!(dlqe(a.as_ref(), g.as_ref(), c.as_ref(), near_symmetric().as_ref(), rn.as_ref(), None, &o).is_ok());
+}
+
+/// python test_indices simulates the estimator with correct=False and
+/// compares against the plant; here the same property is checked on the
+/// estimator dynamics directly: with the correction off, d(xhat)/dt equals
+/// A xhat + B[:, ctrl] u for every way of specifying the control and
+/// disturbance inputs.
+#[test]
+fn test_indices() {
+    use control_rs::iosys::{IndexItem::*, IndexSpec};
+    let sys = StateSpace::new(
+        mat(&[&[-1.0, 1.0, 0.0, 0.0], &[0.0, -2.0, 1.0, 0.0], &[0.0, 0.0, -3.0, 1.0], &[0.0, 0.0, 0.0, -4.0]]).unwrap(),
+        mat(&[&[0.0, 0.0, 0.0, 0.0, 0.0], &[1.0, 0.0, 0.0, 0.0, 0.0], &[0.0, 1.0, 0.0, 0.1, 0.0], &[0.0, 0.0, 1.0, 0.0, 0.1]]).unwrap(),
+        mat(&[&[1.0, 0.0, 0.0, 0.0], &[0.0, 1.0, 0.0, 0.0]]).unwrap(),
+        Mat::zeros(2, 5),
+    )
+    .unwrap();
+    let names = |v: &[&str]| IndexSpec::List(v.iter().map(|s| Name(s.to_string())).collect());
+    let idx = |v: &[usize]| IndexSpec::List(v.iter().map(|&i| Idx(i)).collect());
+    let cases: Vec<(Option<IndexSpec>, Option<IndexSpec>, Vec<usize>)> = vec![
+        (Some(idx(&[0, 1, 2])), None, vec![0, 1, 2]),
+        (Some(IndexSpec::Count(3)), None, vec![0, 1, 2]),
+        (None, Some(IndexSpec::Count(2)), vec![0, 1, 2]),
+        (Some(idx(&[0, 1, 4])), None, vec![0, 1, 4]),
+        (Some(names(&["u[0]", "u[1]", "u[4]"])), None, vec![0, 1, 4]),
+        (Some(names(&["u[0]", "u[1]", "u[4]"])), Some(names(&["u[1]", "u[3]"])), vec![0, 1, 4]),
+        (Some(idx(&[0, 1, 2])), Some(idx(&[3, 4])), vec![0, 1, 2]),
+    ];
+    let qn = |n: usize| eye(n);
+    for (k, (ci, di, ctrl)) in cases.into_iter().enumerate() {
+        let ndist = match (&ci, &di) {
+            (_, Some(IndexSpec::List(v))) => v.len(),
+            (_, Some(IndexSpec::Count(n))) => *n as usize,
+            _ => 5 - ctrl.len(),
+        };
+        let o = EstimatorOptions { control_indices: ci, disturbance_indices: di, ..Default::default() };
+        let est = create_estimator_iosystem(&sys, qn(ndist).as_ref(), eye(2).as_ref(), &o).unwrap();
+        assert_eq!(est.ninputs(), 2 + ctrl.len(), "case {k}");
+        let mut x = vec![0.0; 20];
+        x[..4].copy_from_slice(&[0.3, -0.2, 0.5, 1.0]);
+        for i in 0..4 {
+            x[4 + 5 * i] = 1.0;
+        }
+        let mut u = vec![0.7, -0.4];
+        u.extend((0..ctrl.len()).map(|i| (i as f64 + 1.0).sin()));
+        let mut prm = Params::new();
+        prm.insert("correct".into(), 0.0);
+        let d = (est.updfcn.as_ref().unwrap())(0.0, &x, &u, &prm);
+        for i in 0..4 {
+            let want: f64 = (0..4).map(|j| sys.a[(i, j)] * x[j]).sum::<f64>()
+                + ctrl.iter().enumerate().map(|(m, &j)| sys.b[(i, j)] * u[2 + m]).sum::<f64>();
+            assert_close(d[i], want, 1e-12, 1e-14, &format!("case {k} xhat'[{i}]"));
+        }
+    }
+}
