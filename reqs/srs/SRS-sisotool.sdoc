@@ -1,0 +1,34 @@
+[DOCUMENT]
+TITLE: SRS sisotool: port of python-control control/sisotool.py
+
+[REQUIREMENT]
+UID: SRS-SISOTOOL-001
+TITLE: sisotool
+STATEMENT: >>>
+control_rs::sisotool SHALL provide sisotool, a 1:1 port of python-control function ``sisotool(sys, initial_gain=None, xlim_rlocus=None, ylim_rlocus=None, plotstr_rlocus='C0', rlocus_grid=False, omega=None, dB=None, Hz=None, deg=None, omega_limits=None, omega_num=None, margins_bode=True, tvect=None, kvect=None)`` from control/sisotool.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Collection of plots inspired by MATLAB's sisotool.
+<<<
+COMMENT: >>>
+Ported from: control/sisotool.py, sisotool
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-SISOTOOL-002
+TITLE: rootlocus_pid_designer
+STATEMENT: >>>
+control_rs::sisotool SHALL provide rootlocus_pid_designer, a 1:1 port of python-control function ``rootlocus_pid_designer(plant, gain='P', sign=+1, input_signal='r', Kp0=0, Ki0=0, Kd0=0, deltaK=0.001, tau=0.01, C_ff=0, derivative_in_feedback_path=False, plot=True)`` from control/sisotool.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Manual PID controller design based on root locus using Sisotool.
+<<<
+COMMENT: >>>
+Ported from: control/sisotool.py, rootlocus_pid_designer
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
