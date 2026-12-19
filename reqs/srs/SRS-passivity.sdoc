@@ -1,0 +1,66 @@
+[DOCUMENT]
+TITLE: SRS passivity: port of python-control control/passivity.py
+
+[REQUIREMENT]
+UID: SRS-PASSIVITY-001
+TITLE: get_output_fb_index
+STATEMENT: >>>
+control_rs::passivity SHALL provide get_output_fb_index, a 1:1 port of python-control function ``get_output_fb_index(sys)`` from control/passivity.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Return the output feedback passivity (OFP) index for the system.
+<<<
+COMMENT: >>>
+Ported from: control/passivity.py, get_output_fb_index
+Reference (unverified, SSS-PROC-003): Book: S. Boyd et al., Linear Matrix Inequalities in System and Control Theory, SIAM, 1994
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-PASSIVITY-002
+TITLE: get_input_ff_index
+STATEMENT: >>>
+control_rs::passivity SHALL provide get_input_ff_index, a 1:1 port of python-control function ``get_input_ff_index(sys)`` from control/passivity.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Input feedforward passivity (IFP) index for a system.
+<<<
+COMMENT: >>>
+Ported from: control/passivity.py, get_input_ff_index
+Reference (unverified, SSS-PROC-003): Book: S. Boyd et al., Linear Matrix Inequalities in System and Control Theory, SIAM, 1994
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-PASSIVITY-003
+TITLE: ispassive
+STATEMENT: >>>
+control_rs::passivity SHALL provide ispassive, a 1:1 port of python-control function ``ispassive(sys, ofp_index=0, ifp_index=0)`` from control/passivity.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Indicate if a linear time invariant (LTI) system is passive.
+<<<
+COMMENT: >>>
+Ported from: control/passivity.py, ispassive
+Reference (unverified, SSS-PROC-003): Book: S. Boyd et al., Linear Matrix Inequalities in System and Control Theory, SIAM, 1994
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-PASSIVITY-004
+TITLE: solve_passivity_LMI
+STATEMENT: >>>
+control_rs::passivity SHALL provide solve_passivity_LMI, a 1:1 port of python-control function ``solve_passivity_LMI(sys, rho=None, nu=None)`` from control/passivity.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Compute passivity indices and/or solves feasibility via a LMI.
+<<<
+COMMENT: >>>
+Ported from: control/passivity.py, solve_passivity_LMI
+Reference (unverified, SSS-PROC-003): Book: S. Boyd et al., Linear Matrix Inequalities in System and Control Theory, SIAM, 1994
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
