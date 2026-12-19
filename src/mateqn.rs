@@ -38,7 +38,8 @@ fn check_shape(
         return Err(Error::Dimension(format!("{name} must be a square matrix")));
     }
     if symmetric {
-        let (rtol, atol) = tol.unwrap_or((1e-5, 1e-8));
+        // scipy.linalg.issymmetric default: exact symmetry
+        let (rtol, atol) = tol.unwrap_or((0.0, 0.0));
         let sym = (0..m.nrows()).all(|i| {
             (0..m.ncols()).all(|j| (m[(i, j)] - m[(j, i)]).abs() <= atol + rtol * m[(j, i)].abs())
         });
@@ -54,6 +55,16 @@ fn check_shape(
             m.nrows(),
             m.ncols()
         )));
+    }
+    Ok(())
+}
+
+/// python's `method='scipy'` path inverts E and raises on a singular E.
+fn check_e_scipy(scipy: bool, e: MatRef<'_, f64>) -> Result<()> {
+    if scipy && solve(e, Mat::<f64>::identity(e.nrows(), e.nrows()).as_ref()).is_err() {
+        return Err(Error::Argument(
+            "method='scipy' requires E to be nonsingular; a truly singular E (descriptor system) is not supported by either method".into(),
+        ));
     }
     Ok(())
 }
@@ -120,7 +131,7 @@ pub fn lyap(
     e: Option<MatRef<'_, f64>>,
     opts: &MateqnOptions,
 ) -> Result<Mat<f64>> {
-    check_method(&opts.method)?;
+    let scipy = check_method(&opts.method)?;
     let n = a.nrows();
     check_shape(a, n, n, true, false, "A", None)?;
     match (c, e) {
@@ -139,6 +150,7 @@ pub fn lyap(
         (None, Some(e)) => {
             check_shape(q, n, n, true, true, "Q", opts.symmetric_tol)?;
             check_shape(e, n, n, true, false, "E", None)?;
+            check_e_scipy(scipy, e)?;
             Ok(symmetrize(sg03(a, e, q, Dico::Continuous)?))
         }
         _ => Err(Error::Argument("Invalid set of input parameters".into())),
@@ -157,7 +169,7 @@ pub fn dlyap(
     e: Option<MatRef<'_, f64>>,
     opts: &MateqnOptions,
 ) -> Result<Mat<f64>> {
-    check_method(&opts.method)?;
+    let scipy = check_method(&opts.method)?;
     let n = a.nrows();
     check_shape(a, n, n, true, false, "A", None)?;
     match (c, e) {
@@ -176,6 +188,7 @@ pub fn dlyap(
         (None, Some(e)) => {
             check_shape(q, n, n, true, true, "Q", opts.symmetric_tol)?;
             check_shape(e, n, n, true, false, "E", None)?;
+            check_e_scipy(scipy, e)?;
             Ok(symmetrize(sg03(a, e, q, Dico::Discrete)?))
         }
         _ => Err(Error::Argument("Invalid set of input parameters".into())),
