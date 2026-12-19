@@ -1,0 +1,62 @@
+[DOCUMENT]
+TITLE: SRS rlocus: port of python-control control/rlocus.py
+
+[REQUIREMENT]
+UID: SRS-RLOCUS-001
+TITLE: root_locus_map
+STATEMENT: >>>
+control_rs::rlocus SHALL provide root_locus_map, a 1:1 port of python-control function ``root_locus_map(sysdata, gains=None, xlim=None, ylim=None)`` from control/rlocus.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Compute the root locus map for an LTI system.
+<<<
+COMMENT: >>>
+Ported from: control/rlocus.py, root_locus_map
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-RLOCUS-002
+TITLE: root_locus_plot
+STATEMENT: >>>
+control_rs::rlocus SHALL provide root_locus_plot, a 1:1 port of python-control function ``root_locus_plot(sysdata, gains=None, grid=None, plot=None, **kwargs)`` from control/rlocus.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Root locus plot.
+<<<
+COMMENT: >>>
+Ported from: control/rlocus.py, root_locus_plot
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-RLOCUS-003
+TITLE: root_locus
+STATEMENT: >>>
+control_rs::rlocus SHALL provide root_locus, a 1:1 port of python-control alias ``root_locus`` from control/rlocus.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/rlocus.py, root_locus
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-RLOCUS-004
+TITLE: rlocus
+STATEMENT: >>>
+control_rs::rlocus SHALL provide rlocus, a 1:1 port of python-control alias ``rlocus`` from control/rlocus.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/rlocus.py, rlocus
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
