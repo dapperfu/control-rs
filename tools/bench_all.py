@@ -23,6 +23,8 @@ LIMIT_S = 60.0
 # A probe that does not finish within this wall time is a skip: it covers
 # process start-up, input loading and the 60 s probe itself.
 WALL_S = 90.0
+# A timing run makes >= 11 calls of at most LIMIT_S each.
+TIMING_WALL_S = 12 * LIMIT_S + 30.0
 RTOL, ATOL = 1e-9, 1e-12
 # Per-case relative tolerance where python's algorithm stops early: python's
 # Hinf norm (no slycot) is a bisection that stops at relative width tol=1e-6.
@@ -73,8 +75,9 @@ def meta():
 
 def run(cmd, out):
     """Run one harness process; return its record, or a skip/crash record."""
+    wall = TIMING_WALL_S if "--time" in cmd else WALL_S
     try:
-        p = subprocess.run(cmd, cwd=ROOT, env=ENV, capture_output=True, text=True, timeout=WALL_S)
+        p = subprocess.run(cmd, cwd=ROOT, env=ENV, capture_output=True, text=True, timeout=wall)
     except subprocess.TimeoutExpired:
         return {"status": "skip", "error": f"exceeded {LIMIT_S:.0f} s"}
     if p.returncode != 0 or not os.path.exists(out):
@@ -170,9 +173,12 @@ def one(exe, case, n, do_time, tmp):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--max-n", type=int, default=1 << 30)
+    ap.add_argument("--min-n", type=int, default=0)
     ap.add_argument("--cases", default="")
     ap.add_argument("--no-time", action="store_true")
     ap.add_argument("--out", default=OUT)
+    ap.add_argument("--merge", action="store_true",
+                    help="keep existing rows of --out and replace only the rows run now")
     a = ap.parse_args()
     subprocess.run([sys.executable, "-W", "ignore", "tools/bench_python.py", "gen"], cwd=ROOT,
                    env=ENV, check=True)
@@ -180,13 +186,19 @@ def main():
     todo = [l.split() for l in sh([sys.executable, "-W", "ignore", "tools/bench_python.py",
                                    "list"]).splitlines()]
     wanted = set(filter(None, a.cases.split(",")))
-    todo = [(c, int(n)) for c, n in todo if int(n) <= a.max_n and (not wanted or c in wanted)]
+    todo = [(c, int(n)) for c, n in todo if a.min_n <= int(n) <= a.max_n and (not wanted or c in wanted)]
     doc = {"meta": meta(), "results": []}
+    if a.merge and os.path.exists(a.out):
+        with open(a.out) as f:
+            old = json.load(f)
+        doc["meta"] = old["meta"]
+        doc["results"] = [r for r in old["results"] if (r["function"], r["n"]) not in set(todo)]
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         for case, n in todo:
             row = one(exe, case, n, not a.no_time, tmp)
             doc["results"].append(row)
+            doc["results"].sort(key=lambda r: (r["function"], r["n"]))
             print(f"{case:40s} {n:5d} {row['status']:18s} py={row['python_s']} rs={row['rust_s']}"
                   f" {row.get('note', '')[:90]}", flush=True)
             with open(a.out, "w") as f:
