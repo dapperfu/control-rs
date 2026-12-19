@@ -446,3 +446,138 @@ fn statefbk_errors() {
     let gm = StatefbkOptions { gainsched_method: "unknown".into(), gainsched_indices: Some(control_rs::iosys::IndexSpec::Count(1)), ..Default::default() };
     assert!(e(&gm, &sched).message().contains("unknown gain scheduling method"));
 }
+
+// python reference values below are printed to 6 decimals in the test
+// (assert_array_almost_equal); slycot is unavailable to regenerate them.
+const PY6: f64 = 1e-6;
+
+fn gram_sys(mimo: bool) -> StateSpace {
+    let a = mat(&[&[1.0, -2.0], &[3.0, -4.0]]).unwrap();
+    if mimo {
+        StateSpace::new(
+            a,
+            mat(&[&[5.0, 6.0], &[7.0, 8.0]]).unwrap(),
+            mat(&[&[4.0, 5.0], &[6.0, 7.0]]).unwrap(),
+            mat(&[&[13.0, 14.0], &[15.0, 16.0]]).unwrap(),
+        )
+        .unwrap()
+    } else {
+        StateSpace::new(a, mat(&[&[5.0], &[7.0]]).unwrap(), mat(&[&[6.0, 8.0]]).unwrap(), mat(&[&[9.0]]).unwrap()).unwrap()
+    }
+}
+
+fn c2d(s: &StateSpace) -> StateSpace {
+    s.sample(0.2, control_rs::statesp::SampleMethod::Zoh, None, None, true).unwrap()
+}
+
+#[test]
+fn test_gram_wc2() {
+    let s = gram_sys(false);
+    let want = mat(&[&[7.166667, 9.833333], &[9.833333, 13.5]]).unwrap();
+    assert_mat_close(&gram(&s, "c").unwrap(), &want, 0.0, PY6, "Wc");
+    let want = mat(&[&[1.418978, 1.946180], &[1.946180, 2.670758]]).unwrap();
+    assert_mat_close(&gram(&c2d(&s), "c").unwrap(), &want, 0.0, PY6, "Wc discrete");
+}
+
+#[test]
+fn test_gram_rc() {
+    let s = gram_sys(true);
+    let want = mat(&[&[4.30116263, 5.6961343], &[0.0, 0.23249528]]).unwrap();
+    assert_mat_close(&gram(&s, "cf").unwrap(), &want, 0.0, PY6, "Rc");
+    let want = mat(&[&[1.91488054, 2.53468814], &[0.0, 0.10290372]]).unwrap();
+    assert_mat_close(&gram(&c2d(&s), "cf").unwrap(), &want, 0.0, PY6, "Rc discrete");
+}
+
+#[test]
+fn test_gram_wo() {
+    let s = gram_sys(true);
+    let want = mat(&[&[257.5, -94.5], &[-94.5, 56.5]]).unwrap();
+    assert_mat_close(&gram(&s, "o").unwrap(), &want, 0.0, PY6, "Wo");
+    let want = mat(&[&[1305.369179, -440.046414], &[-440.046414, 333.034844]]).unwrap();
+    assert_mat_close(&gram(&c2d(&s), "o").unwrap(), &want, 0.0, PY6, "Wo discrete");
+}
+
+fn scalar(x: f64) -> Mat<f64> {
+    mat(&[&[x]]).unwrap()
+}
+
+fn check_lqr_scalar(k: &Mat<f64>, s: &Mat<f64>, e: &[c64], q: f64, r: f64) {
+    let se = (q * r).sqrt();
+    assert_close(s[(0, 0)], se, 1e-9, 1e-12, "S");
+    assert_close(k[(0, 0)], se / r, 1e-9, 1e-12, "K");
+    assert_close(e[0].re, -se / r, 1e-9, 1e-12, "pole");
+}
+
+#[test]
+fn test_lqr_integrator() {
+    for method in [None, Some("scipy".to_string())] {
+        let o = LqrOptions { method, ..Default::default() };
+        let (k, s, e) = lqr(scalar(0.0).as_ref(), scalar(1.0).as_ref(), scalar(10.0).as_ref(), scalar(2.0).as_ref(), None, &o).unwrap();
+        check_lqr_scalar(&k, &s, &e, 10.0, 2.0);
+    }
+}
+
+#[test]
+fn test_lqr_3args() {
+    let sys = System::Ss(StateSpace::new(scalar(0.0), scalar(1.0), scalar(1.0), scalar(0.0)).unwrap());
+    for method in [None, Some("scipy".to_string())] {
+        let o = LqrOptions { method, ..Default::default() };
+        let (k, s, e) = lqr_sys(&sys, scalar(10.0).as_ref(), scalar(2.0).as_ref(), None, &o).unwrap();
+        check_lqr_scalar(&k, &s, &e, 10.0, 2.0);
+    }
+}
+
+fn check_dlqr_scalar(k: &Mat<f64>, s: &Mat<f64>, e: &[c64]) {
+    assert_close(s[(0, 0)], 10.0, 1e-9, 1e-12, "S");
+    assert_close(k[(0, 0)], 0.0, 0.0, 1e-12, "K");
+    assert_close(e[0].norm(), 0.0, 0.0, 1e-12, "pole");
+}
+
+#[test]
+fn test_dlqr_3args() {
+    let sys = System::Ss(StateSpace::new_dt(scalar(0.0), scalar(1.0), scalar(1.0), scalar(0.0), Timebase::Discrete(0.1)).unwrap());
+    let (k, s, e) = dlqr_sys(&sys, scalar(10.0).as_ref(), scalar(2.0).as_ref(), None, &LqrOptions::default()).unwrap();
+    check_dlqr_scalar(&k, &s, &e);
+}
+
+#[test]
+fn test_dlqr_4args() {
+    let (k, s, e) = dlqr(scalar(0.0).as_ref(), scalar(1.0).as_ref(), scalar(10.0).as_ref(), scalar(2.0).as_ref(), None, &LqrOptions::default()).unwrap();
+    check_dlqr_scalar(&k, &s, &e);
+}
+
+#[test]
+fn test_lqr_badmethod() {
+    let bad = LqrOptions { method: Some("nosuchmethod".into()), ..Default::default() };
+    let (a, b, q, r) = (scalar(0.0), scalar(1.0), scalar(10.0), scalar(2.0));
+    assert!(matches!(lqr(a.as_ref(), b.as_ref(), q.as_ref(), r.as_ref(), None, &bad), Err(control_rs::Error::Argument(m)) if m.contains("Unknown method")));
+    assert!(matches!(dlqr(a.as_ref(), b.as_ref(), q.as_ref(), r.as_ref(), None, &bad), Err(control_rs::Error::Argument(m)) if m.contains("Unknown method")));
+}
+
+#[test]
+fn test_care() {
+    use control_rs::mateqn::{RiccatiOptions, care};
+    let a = mat(&[&[1.0, 0.0], &[0.0, -1.0]]).unwrap();
+    let (b, q, r, s, e) = (eye(2), eye(2), eye(2), Mat::<f64>::zeros(2, 2), eye(2));
+    let (_, l, _) = care(a.as_ref(), b.as_ref(), q.as_ref(), Some(r.as_ref()), Some(s.as_ref()), Some(e.as_ref()), &RiccatiOptions::default()).unwrap();
+    assert!(l.iter().all(|z| z.re < 0.0));
+    // anti-stabilizing solution (slycot path only in python)
+    let anti = RiccatiOptions { stabilizing: false, ..Default::default() };
+    let (_, l, _) = care(a.as_ref(), b.as_ref(), q.as_ref(), Some(r.as_ref()), Some(s.as_ref()), Some(e.as_ref()), &anti).unwrap();
+    assert!(l.iter().all(|z| z.re > 0.0));
+    let scipy_anti = RiccatiOptions { stabilizing: false, mateqn: control_rs::mateqn::MateqnOptions { method: Some("scipy".into()), ..Default::default() } };
+    assert!(matches!(care(a.as_ref(), b.as_ref(), q.as_ref(), Some(r.as_ref()), Some(s.as_ref()), Some(e.as_ref()), &scipy_anti), Err(control_rs::Error::Argument(_))));
+}
+
+#[test]
+fn test_dare() {
+    use control_rs::mateqn::{RiccatiOptions, dare};
+    let a = mat(&[&[0.5, 0.0], &[0.0, 2.0]]).unwrap();
+    let (b, q, r, s, e) = (eye(2), eye(2), eye(2), Mat::<f64>::zeros(2, 2), eye(2));
+    for stabilizing in [true, false] {
+        let o = RiccatiOptions { stabilizing, ..Default::default() };
+        let (_, l, _) = dare(a.as_ref(), b.as_ref(), q.as_ref(), r.as_ref(), Some(s.as_ref()), Some(e.as_ref()), &o).unwrap();
+        let sgn = if stabilizing { -1.0 } else { 1.0 };
+        assert!(l.iter().all(|z| sgn * (z.norm() - 1.0) > 0.0), "{l:?}");
+    }
+}
