@@ -20,6 +20,7 @@ pub mod xferfcn;
 pub mod bdalg;
 pub mod sysnorm;
 pub mod flatsys;
+pub mod flatsys;
 pub mod optimize;
 pub mod delay;
 pub mod dtime;
