@@ -81,7 +81,7 @@ fn test_extended_names() {
 // ---- iosys_test.py ports (TestIOSys and module-level tests) ----
 
 use control_rs::linalg::mat;
-use control_rs::nlsys::{self as nl, IoResponseOptions, Params};
+use control_rs::nlsys::{self as nl, IoResponseOptions, NlDynamics, Params};
 use control_rs::statesp::{RssOptions, drss, rss};
 use std::sync::Arc;
 
@@ -468,4 +468,94 @@ fn test_nonsquare_bdalg() {
     let fb = ios_y(&nl::ops::feedback(arc(s32.clone()), arc(s23.clone()), -1.0, None).unwrap(), &t, &u3, &x0);
     assert_y(&fb, &lti_y(&s32.feedback(&s23, -1.0).unwrap(), &t, &u3, &x0), 0.002);
     assert!(matches!(nl::ops::series(arc(s32.clone()), arc(s32)), Err(control_rs::Error::Value(_))));
+}
+
+fn assert_ss_close(a: &StateSpace, b: &StateSpace, tol: f64) {
+    for (x, y) in [(&a.a, &b.a), (&a.b, &b.b), (&a.c, &b.c), (&a.d, &b.d)] {
+        assert_eq!(x.shape(), y.shape());
+        for i in 0..x.nrows() {
+            for j in 0..x.ncols() {
+                assert!((x[(i, j)] - y[(i, j)]).abs() < tol, "({i},{j}) {} vs {}", x[(i, j)], y[(i, j)]);
+            }
+        }
+    }
+}
+
+fn mimo1_nl(io: IoOptions) -> nl::NonlinearIOSystem {
+    let l = mimo1();
+    let (a, b, c) = (l.a.clone(), l.b.clone(), l.c.clone());
+    let mv = |m: &control_rs::Mat<f64>, v: &[f64]| (0..m.nrows()).map(|i| (0..v.len()).map(|j| m[(i, j)] * v[j]).sum()).collect::<Vec<f64>>();
+    nl::nlsys(
+        Some(nl::sysfn(move |_t, x, u, _p| mv(&a, x).iter().zip(mv(&b, u)).map(|(p, q)| p + q).collect())),
+        Some(nl::sysfn(move |_t, x, _u, _p| mv(&c, x))),
+        Params::new(),
+        &io,
+    )
+    .unwrap()
+}
+
+fn uy_io(i: &[&str], o: &[&str], name: &str) -> IoOptions {
+    IoOptions {
+        inputs: Some(SignalSpec::from(i)),
+        outputs: Some(SignalSpec::from(o)),
+        states: Some(2.into()),
+        name: Some(name.into()),
+        ..Default::default()
+    }
+}
+
+/// TestIOSys.test_named_signals
+#[test]
+fn test_named_signals() {
+    let sys1: nl::DynSys = Arc::new(mimo1_nl(uy_io(&["u[0]", "u[1]"], &["y[0]", "y[1]"], "sys1")));
+    let sys2: nl::DynSys = Arc::new(mimo2().with_inputs(SignalSpec::from(["u[0]", "u[1]"])).unwrap().with_name("sys2").unwrap());
+    let ss_series = mimo1().mul(&mimo2()).unwrap();
+    let lin = |s: &nl::InterconnectedSystem| s.linearize_at(&[0.0; 4], &[0.0; 2], 0.0, None, 1e-6).unwrap();
+    assert_ss_close(&lin(&nl::ops::series(sys2.clone(), sys1.clone()).unwrap()), &ss_series, 1e-6);
+
+    use nl::{SigSpec, Spec, SpecList, SysSpec};
+    let ic = nl::InterconnectedSystem::new(
+        vec![sys2.clone(), sys1.clone()],
+        &[vec![("sys1", "u[0]").into(), "sys2.y[0]".into()], vec!["sys1.u[1]".into(), "sys2.y[1]".into()]],
+        &[SpecList::from("sys2.u[0]"), SpecList::One(Spec::Tuple(SysSpec::Name("sys2".into()), Some(SigSpec::Index(1)), None))],
+        &[SpecList::One(Spec::Tuple(SysSpec::Index(1), Some(SigSpec::Name("y[0]".into())), None)), SpecList::from("sys1.y[1]")],
+        None,
+        &IoOptions::default(),
+        None,
+    )
+    .unwrap();
+    assert_ss_close(&lin(&ic), &ss_series, 1e-6);
+}
+
+/// TestIOSys.test_named_signals_linearize_inconsistent: x0/u0 lengths
+/// inconsistent with the system are rejected. (Signal-count mismatches
+/// between names and the update function are only detectable when called;
+/// covered by test_find_size.)
+#[test]
+fn test_named_signals_linearize_inconsistent() {
+    let sys2 = mimo1_nl(uy_io(&["u[0]", "u[1]"], &["y[0]", "y[1]"], "sys1"));
+    for (x0, u0) in [(&[0.0, 0.0, 0.0][..], &[0.0, 0.0][..]), (&[0.0, 0.0][..], &[0.0, 0.0, 0.0][..])] {
+        assert!(sys2.linearize(x0, u0, 0.0, None).is_err(), "{x0:?} {u0:?}");
+    }
+}
+
+/// TestIOSys.test_lineariosys_statespace
+#[test]
+fn test_lineariosys_statespace() {
+    let s1 = siso_linsys().with_name("siso").unwrap();
+    let s2 = siso_linsys().with_name("siso2").unwrap();
+    let p = s1.poles().unwrap();
+    let mut re: Vec<f64> = p.iter().map(|z| z.re).collect();
+    re.sort_by(f64::total_cmp);
+    assert_eq!(re, vec![-2.0, -1.0]);
+    let ss_series = siso_linsys().mul(&siso_linsys()).unwrap();
+    assert_ss_close(&s1.mul(&s2).unwrap(), &ss_series, 1e-12);
+    let ser = control_rs::bdalg::series(&[System::Ss(s1.clone()), System::Ss(s2.clone())], &IoOptions::default()).unwrap();
+    let System::Ss(ser) = ser else { panic!("series of StateSpace must be StateSpace") };
+    assert_ss_close(&ser, &ss_series, 1e-12);
+    assert_ss_close(&s1.feedback(&s2, -1.0).unwrap(), &siso_linsys().feedback(&siso_linsys(), -1.0).unwrap(), 1e-12);
+    let a = rss(2, 3, 2, &RssOptions::default()).unwrap();
+    let b = rss(2, 2, 3, &RssOptions::default()).unwrap();
+    let m = b.mul(&a).unwrap();
+    assert_eq!((m.ninputs(), m.noutputs(), m.nstates()), (2, 2, 4));
 }
