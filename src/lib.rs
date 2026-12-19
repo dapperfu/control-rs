@@ -34,6 +34,7 @@ pub mod robust;
 pub mod flatsys;
 pub mod nlsys;
 pub mod optimal;
+pub mod optimal;
 pub mod optimize;
 pub mod delay;
 pub mod dtime;
