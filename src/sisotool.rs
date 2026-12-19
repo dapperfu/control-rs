@@ -250,7 +250,10 @@ fn interconnect_by_name(blocks: &[StateSpace], inplist: &[&str], outlist: &[&str
     let (nu, ny) = (ulab.len(), ylab.len());
     let k = Mat::from_fn(nu, ny, |i, j| if ulab[i] == ylab[j] { 1.0 } else { 0.0 });
     let e = Mat::from_fn(nu, inplist.len(), |i, j| if ulab[i] == inplist[j] { 1.0 } else { 0.0 });
-    let f = Mat::from_fn(outlist.len(), ny, |i, j| if ylab[j] == outlist[i] { 1.0 } else { 0.0 });
+    /* python's outlist parser reads `y[0]` as element 0 of signal `y`, so an
+     * output labelled `y[0]` also feeds the external output `y` */
+    let base = |l: &str| l.strip_suffix("[0]").unwrap_or(l).to_string();
+    let f = Mat::from_fn(outlist.len(), ny, |i, j| if base(&ylab[j]) == outlist[i] { 1.0 } else { 0.0 });
     let (a, b, c, d) = (&app.a, &app.b, &app.c, &app.d);
     let minv = inv((eye(ny) - d * &k).as_ref())?;
     let mc = &minv * c;
@@ -299,7 +302,10 @@ pub fn rootlocus_pid_loop(plant: &System, opts: &PidDesignerOptions) -> Result<S
         )
     };
     if opts.derivative_in_feedback_path {
-        deriv = named_ss(deriv.neg()?, &["e"], &["deriv"])?;
+        /* Python's `-deriv` resets the output label to `y[0]`, which no
+         * block input consumes but the external output `y` sums (see
+         * interconnect_by_name); reproduced for 1:1 results. */
+        deriv = named_ss(deriv.neg()?, &["e"], &["y[0]"])?;
     }
     let sg = -opts.sign;
     let (kp, ki, kd) = (opts.kp0, opts.ki0, opts.kd0);
