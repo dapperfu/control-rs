@@ -19,6 +19,7 @@ pub mod xferfcn;
 // wave-1 modules (each agent adds its own `pub mod` line and re-exports below)
 pub mod bdalg;
 pub mod canonical;
+pub mod modelsimp;
 pub mod sysnorm;
 pub mod robust;
 pub mod flatsys;
@@ -59,4 +60,8 @@ pub use bdalg::{
 };
 pub use canonical::{
     bdschur, canonical_form, modal_form, observable_form, reachable_form, similarity_transform,
+};
+pub use modelsimp::{
+    MarkovOptions, ModelReductionOptions, balanced_reduction, balred, eigensys_realization, era,
+    hankel_singular_values, hsvd, markov, minimal_realization, minreal, model_reduction, modred,
 };
