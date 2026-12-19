@@ -61,3 +61,34 @@ fn test_nichols_plot_and_grid() {
     let g = nichols_grid(None, None, None, false).unwrap();
     assert!(g.cl_phase_labels.is_empty());
 }
+
+#[test]
+fn test_minimal_phase() {
+    let g = tf_siso(&[1.0], &[1.0, 1.0], &IoOptions::default())
+        .unwrap()
+        .mul(&tf_siso(&[1.0], &[1.0, 0.2, 1.0], &IoOptions::default()).unwrap())
+        .unwrap();
+    let cplt = nichols(&[g.into()], &Default::default()).unwrap();
+    let ax = &cplt.figure.axes[0][0];
+    let xmax = ax.xlim.map(|l| l.1).unwrap_or_else(|| {
+        ax.lines.iter().flat_map(|l| l.xdata.iter().copied()).fold(f64::NEG_INFINITY, f64::max)
+    });
+    assert!(xmax <= 0.0, "phase extent {xmax}");
+}
+
+#[test]
+fn test_fixed_view() {
+    let o = IoOptions::default();
+    let (n, d) = control_rs::delay::pade(0.01, 5, None).unwrap();
+    let g = tf_siso(&[1.0], &[1.0, 0.02, 1.0], &o)
+        .unwrap()
+        .mul(&tf_siso(&[1.0], &[1e-4, 2e-5, 1.0], &o).unwrap())
+        .unwrap()
+        .mul(&tf_siso(&n, &d, &o).unwrap())
+        .unwrap();
+    let cplt = nichols(&[g.into()], &Default::default()).unwrap();
+    let ax = &cplt.figure.axes[0][0];
+    let (x, y) = (ax.xlim.unwrap(), ax.ylim.unwrap());
+    assert_eq!(x.0, -1440.0);
+    assert!(y.0 <= -240.0);
+}
