@@ -1282,3 +1282,21 @@ fn test_tf_args() {
     let r = tf(p3(&[&[&[1.], &[2.]], &[&[3.], &[4.]]]), p3(&[&[&[1., 0.], &[1., 0.]]]), &d);
     assert!(matches!(r, Err(Error::Value(_))));
 }
+
+/// input_element_int_test.py: integer-valued coefficients (f64 in Rust).
+#[test]
+fn test_tf_ss_input_with_int_element() {
+    let den = control_rs::linalg::polymul(&[1., 2., 1.], &[1., 1., 1.]);
+    let num = control_rs::linalg::polymul(&[1.], &[1., 1.]);
+    for n in [vec![1.0], num] {
+        let t = tf_siso(&n, &den, &IoOptions::default()).unwrap();
+        assert_close(t.dcgain().unwrap()[(0, 0)], 1.0, 1e-12, 1e-12, "dcgain");
+    }
+    let m = |r: &[&[f64]]| control_rs::linalg::mat(r).unwrap();
+    let (a, b, c) = (m(&[&[0., 1.], &[-1., -2.]]), m(&[&[0.], &[1.]]), m(&[&[0., 1.]]));
+    let s = StateSpace::new(a.clone(), b.clone(), c.clone(), m(&[&[1.]])).unwrap();
+    let t = TransferFunction::from_ss(&s).unwrap();
+    assert_close(s.dcgain().unwrap()[(0, 0)], t.dcgain().unwrap()[(0, 0)], 1e-12, 1e-12, "ss/tf dc");
+    let s = StateSpace::new(a, b, c, m(&[&[0.]])).unwrap();
+    assert!(s.dcgain().unwrap()[(0, 0)].abs() <= f64::EPSILON / 2.0);
+}
