@@ -42,7 +42,7 @@ pub type SysFn = Arc<dyn Fn(f64, &[f64], &[f64], &Params) -> Vec<f64> + Send + S
 
 /// Purpose: Evaluation interface of every system that can be simulated, linearized or interconnected (python `_rhs`, `_out`, `params`).
 /// Rationale: Python relies on duck typing over `InputOutputSystem` subclasses; a trait lets `NonlinearIOSystem`, `InterconnectedSystem`, `StateSpace` and `LinearICSystem` be mixed in one subsystem list. Parameters are passed explicitly instead of python's mutable `_current_params`, which keeps systems shareable (`Arc`).
-/// Reference: Req: SRS-NLSYS-001, SRS-NLSYS-002, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-001, SRS-NLSYS-001, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/nlsys.py, NonlinearIOSystem._rhs _out _update_params
 pub trait NlDynamics: InputOutputSystem + Send + Sync + fmt::Debug {
     /// Default parameter values of this system.
@@ -127,7 +127,7 @@ impl NlDynamics for LinearICSystem {
 /// Purpose: Nonlinear input/output system defined by update and output functions (`NonlinearIOSystem`).
 /// Rationale: Python callables become shared closures `f(t, x, u, params)`; a missing update function means a static system and a missing output function means `y = x` (python's defaults).
 /// Assumptions: The state count is known at construction (python allows deferring it to simulation time).
-/// Reference: Req: SRS-NLSYS-002, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-001, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/nlsys.py, NonlinearIOSystem
 #[derive(Clone)]
 pub struct NonlinearIOSystem {
@@ -303,7 +303,7 @@ impl NlDynamics for NonlinearIOSystem {
 
 /// Purpose: Create a nonlinear I/O system from functions or convert a `StateSpace` system (`nlsys`).
 /// Rationale: Python dispatches on the type of the first argument; Rust offers `nlsys` for closures and [`nlsys_from_ss`] for linear systems.
-/// Reference: Req: SRS-NLSYS-004, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-003, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/nlsys.py, nlsys
 pub fn nlsys(
     updfcn: Option<SysFn>,
@@ -321,7 +321,7 @@ pub fn sysfn(f: impl Fn(f64, &[f64], &[f64], &Params) -> Vec<f64> + Send + Sync 
 
 /// Purpose: Convert a linear system into a `NonlinearIOSystem` (`nlsys(StateSpace)`).
 /// Rationale: Keeps the signal names and appends the `converted` name prefix/suffix, as python does.
-/// Reference: Req: SRS-NLSYS-004, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-003, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/nlsys.py, nlsys
 pub fn nlsys_from_ss(sys: &StateSpace, opts: &IoOptions) -> Result<NonlinearIOSystem> {
     let s1 = sys.clone();
@@ -355,7 +355,7 @@ pub fn nlsys_from_ss(sys: &StateSpace, opts: &IoOptions) -> Result<NonlinearIOSy
 
 /// Purpose: Static gain system `y = K u` (`_convert_to_iosystem` for scalars and arrays).
 /// Rationale: Used by the operator overloads to promote constants to systems.
-/// Reference: Req: SRS-NLSYS-002, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-001, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/nlsys.py, _convert_to_iosystem
 pub fn gain_iosystem(k: &Mat<f64>) -> Result<NonlinearIOSystem> {
     let k2 = k.clone();
@@ -384,7 +384,7 @@ fn ident(n: usize, m: usize, k: f64) -> Mat<f64> {
 
 /// Purpose: Block-diagram operators on nonlinear systems (`__mul__`, `__add__`, `__sub__`, `__neg__`, `feedback`).
 /// Rationale: Each python operator builds an `InterconnectedSystem` with explicit connection, input and output maps; these functions build the same maps.
-/// Reference: Req: SRS-NLSYS-002, SRS-NLSYS-003, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-001, SRS-NLSYS-002, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/nlsys.py, NonlinearIOSystem.__mul__ __add__ __sub__ __neg__ feedback
 pub mod ops {
     use super::*;
