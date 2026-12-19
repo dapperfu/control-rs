@@ -1,0 +1,80 @@
+[DOCUMENT]
+TITLE: SRS pzmap: port of python-control control/pzmap.py
+
+[REQUIREMENT]
+UID: SRS-PZMAP-001
+TITLE: pole_zero_map
+STATEMENT: >>>
+control_rs::pzmap SHALL provide pole_zero_map, a 1:1 port of python-control function ``pole_zero_map(sysdata)`` from control/pzmap.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Compute the pole/zero map for an LTI system.
+<<<
+COMMENT: >>>
+Ported from: control/pzmap.py, pole_zero_map
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-PZMAP-002
+TITLE: pole_zero_plot
+STATEMENT: >>>
+control_rs::pzmap SHALL provide pole_zero_plot, a 1:1 port of python-control function ``pole_zero_plot(data, plot=None, grid=None, title=None, color=None, marker_size=None, marker_width=None, xlim=None, ylim=None, interactive=None, ax=None, scaling=None, initial_gain=None, label=None, **kwargs)`` from control/pzmap.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Plot a pole/zero map for a linear system.
+<<<
+COMMENT: >>>
+Ported from: control/pzmap.py, pole_zero_plot
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-PZMAP-003
+TITLE: pzmap
+STATEMENT: >>>
+control_rs::pzmap SHALL provide pzmap, a 1:1 port of python-control alias ``pzmap`` from control/pzmap.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/pzmap.py, pzmap
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-PZMAP-004
+TITLE: PoleZeroData
+STATEMENT: >>>
+control_rs::pzmap SHALL provide struct/trait PoleZeroData, a 1:1 port of python-control class ``PoleZeroData`` from control/pzmap.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Pole/zero data object.
+<<<
+COMMENT: >>>
+Ported from: control/pzmap.py, PoleZeroData
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-PZMAP-005
+TITLE: PoleZeroList
+STATEMENT: >>>
+control_rs::pzmap SHALL provide struct/trait PoleZeroList, a 1:1 port of python-control class ``PoleZeroList`` from control/pzmap.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: List of PoleZeroData objects with plotting capability.
+<<<
+COMMENT: >>>
+Ported from: control/pzmap.py, PoleZeroList
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
