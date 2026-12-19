@@ -1,0 +1,19 @@
+[DOCUMENT]
+TITLE: SRS flatsys/basis: port of python-control control/flatsys/basis.py
+
+[REQUIREMENT]
+UID: SRS-FLATSYS-BASIS-001
+TITLE: BasisFamily
+STATEMENT: >>>
+control_rs::flatsys::basis SHALL provide struct/trait BasisFamily, a 1:1 port of python-control class ``BasisFamily`` from control/flatsys/basis.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Base class for basis functions for flat systems.
+<<<
+COMMENT: >>>
+Ported from: control/flatsys/basis.py, BasisFamily
+Reference (unverified, SSS-PROC-003): M. J. van Nieuwstadt, Trajectory Generation for Nonlinear Control Systems, PhD thesis, California Institute of Technology, 1997
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
