@@ -10,6 +10,7 @@ use common::*;
 use control_rs::iosys::{InputOutputSystem, IoOptions, SignalSpec};
 use control_rs::linalg::{Mat, mat};
 use control_rs::nlsys::*;
+use control_rs::nlsys::NlDynamics;
 use control_rs::statesp::{ss, summing_junction};
 
 fn m(rows: &[&[f64]]) -> Mat<f64> {
@@ -197,4 +198,72 @@ fn test_string_inputoutput() {
     .unwrap();
     assert_eq!(a.input_labels(), ["u1"]);
     assert_eq!(a.output_labels(), ["y2"]);
+}
+
+fn sl(v: &[&str]) -> SpecList {
+    SpecList::Many(v.iter().map(|s| Spec::from(*s)).collect())
+}
+
+/// iosys_test.py::test_linear_interconnection. The trailing isinstance
+/// checks on operator result types are enforced by Rust's static types.
+#[test]
+fn test_linear_interconnection() {
+    use control_rs::statesp::{RssOptions, rss};
+    let names = |n: &str| IoOptions {
+        inputs: Some(SignalSpec::from(["u[0]", "u[1]"])),
+        outputs: Some(SignalSpec::from(["y[0]", "y[1]"])),
+        name: Some(n.into()),
+        ..Default::default()
+    };
+    let ss1 = rss(2, 2, 2, &RssOptions { strictly_proper: true, seed: Some(1), ..Default::default() }).unwrap();
+    let ss2 = rss(2, 2, 2, &RssOptions { seed: Some(2), ..Default::default() }).unwrap();
+    let io1: DynSys = Arc::new(ss(ss1.a.clone(), ss1.b.clone(), ss1.c.clone(), ss1.d.clone(), &names("sys1")).unwrap());
+    let io2: DynSys = Arc::new(ss(ss2.a.clone(), ss2.b.clone(), ss2.c.clone(), ss2.d.clone(), &names("sys2")).unwrap());
+    let s2 = ss2.clone();
+    let mv = move |m: &Mat<f64>, v: &[f64]| (0..m.nrows()).map(|i| (0..v.len()).map(|j| m[(i, j)] * v[j]).sum::<f64>()).collect::<Vec<_>>();
+    let (a, b, c, d) = (s2.a.clone(), s2.b.clone(), s2.c.clone(), s2.d.clone());
+    let nl2: DynSys = Arc::new(
+        nlsys(
+            Some(sysfn(move |_t, x, u, _p| mv(&a, x).iter().zip(mv(&b, u)).map(|(p, q)| p + q).collect())),
+            Some(sysfn(move |_t, x, u, _p| mv(&c, x).iter().zip(mv(&d, u)).map(|(p, q)| p + q).collect())),
+            Params::new(),
+            &IoOptions { states: Some(2.into()), ..names("sys2") },
+        )
+        .unwrap(),
+    );
+    let opts = InterconnectOptions {
+        connections: Connections::Explicit(vec![
+            vec!["sys1.u[1]".into(), "sys2.y[0]".into()],
+            vec!["sys2.u[0]".into(), "sys1.y[1]".into()],
+        ]),
+        inplist: Some(vec![sl(&["sys1.u[0]", "sys1.u[1]"]), sl(&["sys2.u[1]"])]),
+        outlist: Some(vec![sl(&["sys1.y[0]", "-sys2.y[0]"]), sl(&["sys2.y[1]"]), sl(&["sys2.u[1]"])]),
+        ..Default::default()
+    };
+    let nl_connect = interconnect(vec![io1.clone(), nl2], &opts).unwrap();
+    assert!(nl_connect.to_linear_ic().is_none());
+    let ss_connect = nl_connect.linearize_at(&[0.0; 4], &[0.0; 2], 0.0, None, 1e-6).unwrap();
+    let io_connect = interconnect(vec![io1, io2], &opts).unwrap().to_linear_ic().unwrap().unwrap().ss;
+    // finite-difference linearisation of the nonlinear copy
+    assert_mat_close(&io_connect.a, &ss_connect.a, 1e-6, 1e-6, "A");
+    assert_mat_close(&io_connect.b, &ss_connect.b, 1e-6, 1e-6, "B");
+    assert_mat_close(&io_connect.c, &ss_connect.c, 1e-6, 1e-6, "C");
+    assert_mat_close(&io_connect.d, &ss_connect.d, 1e-6, 1e-6, "D");
+}
+
+/// iosys_test.py::test_interconnect_name
+#[test]
+fn test_interconnect_name() {
+    let mk = || vec![
+        named(-1.0, 1.0, &[&[1.0]], &[&[0.0]], &["u"], &["y"], "g"),
+        named(0.0, 10.0, &[&[2.0]], &[&[0.0]], &["e"], &["z"], "k"),
+    ];
+    let h = interconnect(mk(), &InterconnectOptions { io: io(&["u", "e"], &["y", "z"]), ..Default::default() }).unwrap();
+    assert!(h.name().starts_with("sys[") && h.name().ends_with(']'), "{}", h.name());
+    let h = interconnect(mk(), &InterconnectOptions {
+        io: IoOptions { name: Some("ic_system".into()), ..io(&["u", "e"], &["y", "z"]) },
+        ..Default::default()
+    })
+    .unwrap();
+    assert_eq!(h.name(), "ic_system");
 }
