@@ -86,6 +86,7 @@ def _dt(dt):
 
 
 SKIPPED = []
+OPTIONAL = ["slycot", "cvxopt"]
 
 
 class Fixture:
@@ -102,9 +103,10 @@ class Fixture:
             try:
                 expected = expected()
             except Exception as exc:  # noqa: BLE001 - re-raised below
-                if "slycot" not in str(exc).lower():
+                need = [m for m in OPTIONAL if m in str(exc).lower()]
+                if not need:
                     raise
-                SKIPPED.append(f"{self.module}::{name} (needs slycot)")
+                SKIPPED.append(f"{self.module}::{name} (needs {need[0]})")
                 return
         self.cases[name] = {"inputs": enc(inputs), "expected": enc(expected)}
 
