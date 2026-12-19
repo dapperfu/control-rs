@@ -24,6 +24,7 @@ pub mod bdalg;
 pub mod canonical;
 pub mod modelsimp;
 pub mod sysnorm;
+pub mod stochsys;
 pub mod statefbk;
 pub mod robust;
 pub mod flatsys;
