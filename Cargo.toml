@@ -25,3 +25,8 @@ plotters = { version = "0.3.7", optional = true }
 [dev-dependencies]
 serde = { version = "1", features = ["derive"] }
 criterion = "0.5"
+
+[[bench]]
+name = "tp001"
+path = "benches/tp001/main.rs"
+harness = false
