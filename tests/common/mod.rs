@@ -12,14 +12,19 @@ pub const ATOL: f64 = 1e-12;
 
 /// Load `tests/fixtures/<module>.json`.
 pub fn fixture(module: &str) -> Value {
-    let path = format!("{}/tests/fixtures/{module}.json", env!("CARGO_MANIFEST_DIR"));
+    let path = format!(
+        "{}/tests/fixtures/{module}.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
     let s = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
     serde_json::from_str(&s).expect("valid fixture JSON")
 }
 
 /// One fixture case `(inputs, expected)`.
 pub fn case<'a>(fx: &'a Value, name: &str) -> (&'a Value, &'a Value) {
-    let c = fx.get(name).unwrap_or_else(|| panic!("missing fixture case {name}"));
+    let c = fx
+        .get(name)
+        .unwrap_or_else(|| panic!("missing fixture case {name}"));
     (&c["inputs"], &c["expected"])
 }
 
@@ -63,7 +68,7 @@ pub fn vec_c(v: &Value) -> Vec<c64> {
 }
 
 /// Real matrix; `[]` is `0 x 0`, a 1-D list is a row.
-pub fn mat(v: &Value) -> Mat<f64> {
+pub fn fx_mat(v: &Value) -> Mat<f64> {
     let rows = v.as_array().expect("matrix");
     if rows.is_empty() {
         return Mat::zeros(0, 0);
@@ -87,8 +92,13 @@ pub fn dt(v: &Value) -> Timebase {
 }
 
 /// State-space system `{"A","B","C","D","dt"}`.
-pub fn ss(v: &Value) -> StateSpace {
-    let (a, b, c, d) = (mat(&v["A"]), mat(&v["B"]), mat(&v["C"]), mat(&v["D"]));
+pub fn fx_ss(v: &Value) -> StateSpace {
+    let (a, b, c, d) = (
+        fx_mat(&v["A"]),
+        fx_mat(&v["B"]),
+        fx_mat(&v["C"]),
+        fx_mat(&v["D"]),
+    );
     let n = a.nrows();
     let m = if b.ncols() > 0 { b.ncols() } else { d.ncols() };
     let p = if c.nrows() > 0 { c.nrows() } else { d.nrows() };
@@ -99,18 +109,28 @@ pub fn ss(v: &Value) -> StateSpace {
 
 /// Polynomial matrix `[i][j][k]`.
 pub fn polys(v: &Value) -> Vec<Vec<Vec<f64>>> {
-    v.as_array().unwrap().iter().map(|r| r.as_array().unwrap().iter().map(vec_f).collect()).collect()
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r.as_array().unwrap().iter().map(vec_f).collect())
+        .collect()
 }
 
 /// Transfer function `{"num","den","dt"}`.
-pub fn tf(v: &Value) -> TransferFunction {
+pub fn fx_tf(v: &Value) -> TransferFunction {
     TransferFunction::new_dt(polys(&v["num"]), polys(&v["den"]), dt(&v["dt"])).expect("fixture tf")
 }
 
 /// FRD `{"omega","fresp"}`.
-pub fn frd(v: &Value) -> FrequencyResponseData {
-    let fresp = v["fresp"].as_array().unwrap().iter().map(|r| r.as_array().unwrap().iter().map(vec_c).collect()).collect();
-    FrequencyResponseData::new(fresp, vec_f(&v["omega"]), Timebase::Unspecified).expect("fixture frd")
+pub fn fx_frd(v: &Value) -> FrequencyResponseData {
+    let fresp = v["fresp"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r.as_array().unwrap().iter().map(vec_c).collect())
+        .collect();
+    FrequencyResponseData::new(fresp, vec_f(&v["omega"]), Timebase::Unspecified)
+        .expect("fixture frd")
 }
 
 /// `|a - b| <= atol + rtol |b|` with nan == nan and equal infinities.
@@ -123,14 +143,26 @@ pub fn assert_close(a: f64, b: f64, rtol: f64, atol: f64, what: &str) {
 }
 
 pub fn assert_vec_close(a: &[f64], b: &[f64], rtol: f64, atol: f64, what: &str) {
-    assert_eq!(a.len(), b.len(), "{what}: length {} != {}", a.len(), b.len());
+    assert_eq!(
+        a.len(),
+        b.len(),
+        "{what}: length {} != {}",
+        a.len(),
+        b.len()
+    );
     for (i, (x, y)) in a.iter().zip(b).enumerate() {
         assert_close(*x, *y, rtol, atol, &format!("{what}[{i}]"));
     }
 }
 
 pub fn assert_cvec_close(a: &[c64], b: &[c64], rtol: f64, atol: f64, what: &str) {
-    assert_eq!(a.len(), b.len(), "{what}: length {} != {}  ({a:?} vs {b:?})", a.len(), b.len());
+    assert_eq!(
+        a.len(),
+        b.len(),
+        "{what}: length {} != {}  ({a:?} vs {b:?})",
+        a.len(),
+        b.len()
+    );
     for (i, (x, y)) in a.iter().zip(b).enumerate() {
         assert!(
             (x.re.is_nan() && y.re.is_nan()) || (x - y).norm() <= atol + rtol * y.norm(),
@@ -140,10 +172,20 @@ pub fn assert_cvec_close(a: &[c64], b: &[c64], rtol: f64, atol: f64, what: &str)
 }
 
 pub fn assert_mat_close(a: &Mat<f64>, b: &Mat<f64>, rtol: f64, atol: f64, what: &str) {
-    assert_eq!((a.nrows(), a.ncols()), (b.nrows(), b.ncols()), "{what}: shape");
+    assert_eq!(
+        (a.nrows(), a.ncols()),
+        (b.nrows(), b.ncols()),
+        "{what}: shape"
+    );
     for i in 0..a.nrows() {
         for j in 0..a.ncols() {
-            assert_close(a[(i, j)], b[(i, j)], rtol, atol, &format!("{what}[{i},{j}]"));
+            assert_close(
+                a[(i, j)],
+                b[(i, j)],
+                rtol,
+                atol,
+                &format!("{what}[{i},{j}]"),
+            );
         }
     }
 }
@@ -156,18 +198,33 @@ pub fn sorted(mut v: Vec<c64>) -> Vec<c64> {
 
 /// Compare transfer functions coefficient-wise after normalizing each
 /// entry so the denominator is monic (realizations may scale differently).
-pub fn assert_tf_close(a: &TransferFunction, b: &TransferFunction, rtol: f64, atol: f64, what: &str) {
+pub fn assert_tf_close(
+    a: &TransferFunction,
+    b: &TransferFunction,
+    rtol: f64,
+    atol: f64,
+    what: &str,
+) {
     use control_rs::InputOutputSystem;
     assert_eq!(a.shape(), b.shape(), "{what}: shape");
     for i in 0..a.noutputs() {
         for j in 0..a.ninputs() {
             let norm = |n: &[f64], d: &[f64]| -> (Vec<f64>, Vec<f64>) {
                 let s = d[0];
-                (n.iter().map(|x| x / s).collect(), d.iter().map(|x| x / s).collect())
+                (
+                    n.iter().map(|x| x / s).collect(),
+                    d.iter().map(|x| x / s).collect(),
+                )
             };
             let (na, da) = norm(&a.num[i][j], &a.den[i][j]);
             let (nb, db) = norm(&b.num[i][j], &b.den[i][j]);
-            assert_vec_close(&strip(&na, 1e-10), &strip(&nb, 1e-10), rtol, atol, &format!("{what} num[{i}][{j}]"));
+            assert_vec_close(
+                &strip(&na, 1e-10),
+                &strip(&nb, 1e-10),
+                rtol,
+                atol,
+                &format!("{what} num[{i}][{j}]"),
+            );
             assert_vec_close(&da, &db, rtol, atol, &format!("{what} den[{i}][{j}]"));
         }
     }
@@ -192,7 +249,12 @@ pub fn assert_ss_equiv(a: &StateSpace, b: &StateSpace, rtol: f64, what: &str) {
         let (ra, rb) = (a.eval_at(s).unwrap(), b.eval_at(s).unwrap());
         for i in 0..ra.nrows() {
             for j in 0..ra.ncols() {
-                assert!((ra[(i, j)] - rb[(i, j)]).norm() <= 1e-12 + rtol * rb[(i, j)].norm(), "{what} at {s}: {} != {}", ra[(i, j)], rb[(i, j)]);
+                assert!(
+                    (ra[(i, j)] - rb[(i, j)]).norm() <= 1e-12 + rtol * rb[(i, j)].norm(),
+                    "{what} at {s}: {} != {}",
+                    ra[(i, j)],
+                    rb[(i, j)]
+                );
             }
         }
     }
