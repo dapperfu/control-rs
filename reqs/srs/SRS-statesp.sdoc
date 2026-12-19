@@ -1,0 +1,178 @@
+[DOCUMENT]
+TITLE: SRS statesp: port of python-control control/statesp.py
+
+[REQUIREMENT]
+UID: SRS-STATESP-001
+TITLE: StateSpace
+STATEMENT: >>>
+control_rs::statesp SHALL provide struct/trait StateSpace, a 1:1 port of python-control class ``StateSpace`` from control/statesp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: StateSpace(A, B, C, D[, dt])
+<<<
+COMMENT: >>>
+Ported from: control/statesp.py, StateSpace
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STATESP-002
+TITLE: LinearICSystem
+STATEMENT: >>>
+control_rs::statesp SHALL provide struct/trait LinearICSystem, a 1:1 port of python-control class ``LinearICSystem`` from control/statesp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Interconnection of a set of linear input/output systems.
+<<<
+COMMENT: >>>
+Ported from: control/statesp.py, LinearICSystem
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STATESP-003
+TITLE: ss2io
+STATEMENT: >>>
+control_rs::statesp SHALL provide ss2io, a 1:1 port of python-control function ``ss2io(*args, **kwargs)`` from control/statesp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: ss2io(sys[, ...])
+<<<
+COMMENT: >>>
+Ported from: control/statesp.py, ss2io
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STATESP-004
+TITLE: tf2io
+STATEMENT: >>>
+control_rs::statesp SHALL provide tf2io, a 1:1 port of python-control function ``tf2io(*args, **kwargs)`` from control/statesp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: tf2io(sys[, ...])
+<<<
+COMMENT: >>>
+Ported from: control/statesp.py, tf2io
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STATESP-005
+TITLE: tf2ss
+STATEMENT: >>>
+control_rs::statesp SHALL provide tf2ss, a 1:1 port of python-control function ``tf2ss(*args, **kwargs)`` from control/statesp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: tf2ss(sys)
+<<<
+COMMENT: >>>
+Ported from: control/statesp.py, tf2ss
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STATESP-006
+TITLE: ssdata
+STATEMENT: >>>
+control_rs::statesp SHALL provide ssdata, a 1:1 port of python-control function ``ssdata(sys)`` from control/statesp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Return state space data objects for a system.
+<<<
+COMMENT: >>>
+Ported from: control/statesp.py, ssdata
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STATESP-007
+TITLE: linfnorm
+STATEMENT: >>>
+control_rs::statesp SHALL provide linfnorm, a 1:1 port of python-control function ``linfnorm(sys, tol=1e-10)`` from control/statesp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: L-infinity norm of a linear system.
+<<<
+COMMENT: >>>
+Ported from: control/statesp.py, linfnorm
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STATESP-008
+TITLE: ss
+STATEMENT: >>>
+control_rs::statesp SHALL provide ss, a 1:1 port of python-control function ``ss(*args, **kwargs)`` from control/statesp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: ss(A, B, C, D[, dt])
+<<<
+COMMENT: >>>
+Ported from: control/statesp.py, ss
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STATESP-009
+TITLE: rss
+STATEMENT: >>>
+control_rs::statesp SHALL provide rss, a 1:1 port of python-control function ``rss(states=1, outputs=1, inputs=1, strictly_proper=False, **kwargs)`` from control/statesp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Create a stable random state space object.
+<<<
+COMMENT: >>>
+Ported from: control/statesp.py, rss
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STATESP-010
+TITLE: drss
+STATEMENT: >>>
+control_rs::statesp SHALL provide drss, a 1:1 port of python-control function ``drss(*args, **kwargs)`` from control/statesp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: drss([states, outputs, inputs, strictly_proper])
+<<<
+COMMENT: >>>
+Ported from: control/statesp.py, drss
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-STATESP-011
+TITLE: summing_junction
+STATEMENT: >>>
+control_rs::statesp SHALL provide summing_junction, a 1:1 port of python-control function ``summing_junction(inputs=None, output=None, dimension=None, prefix='u', **kwargs)`` from control/statesp.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Create a summing junction as an input/output system.
+<<<
+COMMENT: >>>
+Ported from: control/statesp.py, summing_junction
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
