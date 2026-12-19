@@ -30,12 +30,13 @@ def enc(x):
     if isinstance(x, (list, tuple)):
         return [enc(v) for v in x]
     if isinstance(x, np.ndarray):
+        if x.dtype == object:
+            return [enc(v) for v in x]
         if np.iscomplexobj(x):
-            if np.all(np.imag(x) == 0) and False:
-                return enc(np.real(x))
             return _cplx(x)
-        return np.asarray(x, dtype=float).tolist() if x.dtype != bool \
-            else x.tolist()
+        if x.dtype == bool:
+            return x.tolist()
+        return [enc(v) for v in x] if x.ndim else _f(float(x))
     if isinstance(x, (complex, np.complexfloating)):
         return [float(np.real(x)), float(np.imag(x))]
     if isinstance(x, (bool, np.bool_)):
@@ -100,8 +101,7 @@ class Fixture:
         if callable(expected):
             try:
                 expected = expected()
-            except (ImportError, TypeError, ValueError,
-                    NotImplementedError) as exc:
+            except Exception as exc:  # noqa: BLE001 - re-raised below
                 if "slycot" not in str(exc).lower():
                     raise
                 SKIPPED.append(f"{self.module}::{name} (needs slycot)")
