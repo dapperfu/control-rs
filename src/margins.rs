@@ -325,6 +325,60 @@ fn real_roots(p: &[f64]) -> Result<Vec<f64>> {
     Ok(roots(p)?.into_iter().filter(|r| r.im == 0.0).map(|r| r.re).collect())
 }
 
+/// `np.roots` as LAPACK `dgeev` computes it: the companion matrix is
+/// balanced (Parlett-Reinsch, radix 2) before the eigenvalue solve. The
+/// stability-margin polynomial spans many decades and loses its small roots
+/// without it (margin_test.py::test_zmore_stability_margins).
+fn balanced_roots(p: &[f64]) -> Result<Vec<c64>> {
+    let first = p.iter().position(|x| *x != 0.0);
+    let last = p.iter().rposition(|x| *x != 0.0);
+    let (Some(f), Some(l)) = (first, last) else { return Ok(vec![]) };
+    let q = &p[f..=l];
+    let n = q.len() - 1;
+    let mut r = vec![c64::new(0.0, 0.0); p.len() - 1 - l];
+    if n == 0 {
+        return Ok(r);
+    }
+    let mut a = Mat::from_fn(n, n, |i, j| {
+        if i == 0 {
+            -q[j + 1] / q[0]
+        } else if i == j + 1 {
+            1.0
+        } else {
+            0.0
+        }
+    });
+    let mut done = false;
+    while !done {
+        done = true;
+        for i in 0..n {
+            let c: f64 = (0..n).filter(|&j| j != i).map(|j| a[(j, i)].abs()).sum();
+            let rr: f64 = (0..n).filter(|&j| j != i).map(|j| a[(i, j)].abs()).sum();
+            if c == 0.0 || rr == 0.0 {
+                continue;
+            }
+            let (mut f, mut c2) = (1.0, c);
+            while c2 < rr / 2.0 {
+                f *= 2.0;
+                c2 *= 4.0;
+            }
+            while c2 >= rr * 2.0 {
+                f /= 2.0;
+                c2 /= 4.0;
+            }
+            if c * f + rr / f < 0.95 * (c + rr) {
+                done = false;
+                for j in 0..n {
+                    a[(i, j)] /= f;
+                    a[(j, i)] *= f;
+                }
+            }
+        }
+    }
+    r.extend(crate::linalg::eigvals(a.as_ref())?);
+    Ok(r)
+}
+
 fn re(v: &[c64]) -> Vec<f64> {
     v.iter().map(|c| c.re).collect()
 }
@@ -362,8 +416,10 @@ fn poly_iw_wstab(num_iw: &[c64], den_iw: &[c64], epsw: f64) -> Result<Vec<f64>> 
     let d = poly_iw_sqr(den_iw);
     let test = polysub(&polymul(&polyder(&n), &d), &polymul(&polyder(&d), &n));
     let dtest = polyder(&test);
-    Ok(real_roots(&test)?
+    Ok(balanced_roots(&test)?
         .into_iter()
+        .filter(|r| r.im == 0.0)
+        .map(|r| r.re)
         .filter(|&w| w > epsw)
         .filter(|&w| polyval_re(&dtest, w) > 0.0)
         .collect())
