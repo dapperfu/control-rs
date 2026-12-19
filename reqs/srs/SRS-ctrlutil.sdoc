@@ -1,0 +1,66 @@
+[DOCUMENT]
+TITLE: SRS ctrlutil: port of python-control control/ctrlutil.py
+
+[REQUIREMENT]
+UID: SRS-CTRLUTIL-001
+TITLE: unwrap
+STATEMENT: >>>
+control_rs::ctrlutil SHALL provide unwrap, a 1:1 port of python-control function ``unwrap(angle, period=2 * math.pi)`` from control/ctrlutil.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Unwrap a phase angle to give a continuous curve.
+<<<
+COMMENT: >>>
+Ported from: control/ctrlutil.py, unwrap
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-CTRLUTIL-002
+TITLE: issys
+STATEMENT: >>>
+control_rs::ctrlutil SHALL provide issys, a 1:1 port of python-control function ``issys(obj)`` from control/ctrlutil.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Deprecated function to check if an object is an LTI system.
+<<<
+COMMENT: >>>
+Ported from: control/ctrlutil.py, issys
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-CTRLUTIL-003
+TITLE: db2mag
+STATEMENT: >>>
+control_rs::ctrlutil SHALL provide db2mag, a 1:1 port of python-control function ``db2mag(db)`` from control/ctrlutil.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Convert a gain in decibels (dB) to a magnitude.
+<<<
+COMMENT: >>>
+Ported from: control/ctrlutil.py, db2mag
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-CTRLUTIL-004
+TITLE: mag2db
+STATEMENT: >>>
+control_rs::ctrlutil SHALL provide mag2db, a 1:1 port of python-control function ``mag2db(mag)`` from control/ctrlutil.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Convert a magnitude to decibels (dB).
+<<<
+COMMENT: >>>
+Ported from: control/ctrlutil.py, mag2db
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
