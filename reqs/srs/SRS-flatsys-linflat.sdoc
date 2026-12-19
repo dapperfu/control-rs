@@ -1,0 +1,19 @@
+[DOCUMENT]
+TITLE: SRS flatsys/linflat: port of python-control control/flatsys/linflat.py
+
+[REQUIREMENT]
+UID: SRS-FLATSYS-LINFLAT-001
+TITLE: LinearFlatSystem
+STATEMENT: >>>
+control_rs::flatsys::linflat SHALL provide struct/trait LinearFlatSystem, a 1:1 port of python-control class ``LinearFlatSystem`` from control/flatsys/linflat.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Base class for a linear, differentially flat system.
+<<<
+COMMENT: >>>
+Ported from: control/flatsys/linflat.py, LinearFlatSystem
+Reference (unverified, SSS-PROC-003): M. J. van Nieuwstadt, Trajectory Generation for Nonlinear Control Systems, PhD thesis, California Institute of Technology, 1997
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
