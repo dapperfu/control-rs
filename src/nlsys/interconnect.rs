@@ -34,7 +34,7 @@ pub enum SigSpec {
 
 /// Purpose: Signal specification used by `interconnect` (python `int`, `'sys.sig'` string or `(sys, sig, gain)` tuple).
 /// Rationale: An enum covers the python forms; `From` conversions keep call sites close to python (`"P.u"`, `(0, 1)`, `("P", "y", -1.0)`).
-/// Reference: Req: SRS-NLSYS-008, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-007, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/iosys.py, _parse_spec
 #[derive(Debug, Clone, PartialEq)]
 pub enum Spec {
@@ -116,7 +116,7 @@ fn labels(sys: &dyn NlDynamics, kind: Kind) -> &[String] {
 
 /// Purpose: Resolve a signal specification to `(system index, signal indices, gain)` (`_parse_spec`).
 /// Rationale: Same parsing rules as python, including `-` prefixes for negative gain and errors for doubly specified gains.
-/// Reference: Req: SRS-NLSYS-008, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-007, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/iosys.py, _parse_spec
 fn parse_spec(syslist: &[DynSys], spec: &Spec, kind: Kind) -> Result<(usize, Vec<usize>, f64)> {
     let signame = if kind == Kind::Input { "input" } else { "output" };
@@ -178,7 +178,7 @@ fn parse_spec(syslist: &[DynSys], spec: &Spec, kind: Kind) -> Result<(usize, Vec
 /// Rationale: Stores the subsystem list and the python connection matrices: subsystem inputs `u_s = connect_map y_s + input_map u`, outputs `y = output_map [y_s; u_s]`; the static signals are resolved by python's fixed-point iteration so algebraic loops are detected the same way.
 /// Assumptions: Subsystem state, input and output counts are fixed.
 /// Constraints: Python's copy of a duplicated subsystem object is not reproduced; duplicate names are renamed `name_k` as python does.
-/// Reference: Req: SRS-NLSYS-003, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-002, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/nlsys.py, InterconnectedSystem
 #[derive(Debug, Clone)]
 pub struct InterconnectedSystem {
@@ -740,7 +740,7 @@ pub enum Connections {
 
 /// Purpose: Keyword arguments of [`interconnect`].
 /// Rationale: Defaults equal python's (`connections=None`, `check_unused=True`, `add_unused=False`).
-/// Reference: Req: SRS-NLSYS-008, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-007, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/nlsys.py, interconnect
 #[derive(Debug, Clone, PartialEq)]
 pub struct InterconnectOptions {
@@ -901,7 +901,7 @@ fn preprocess_list(
 /// Purpose: Interconnect a set of input/output systems (`interconnect`).
 /// Rationale: Ports python's pre-processing of implicit (name-matched) and explicit connections and of bare signal names in `inplist`/`outlist`, then builds an [`InterconnectedSystem`]; use [`InterconnectedSystem::to_linear_ic`] for the `LinearICSystem` python returns when every subsystem is linear.
 /// Constraints: python warnings are collected in [`InterconnectedSystem::warnings`]; the `debug` keyword is not ported.
-/// Reference: Req: SRS-NLSYS-008, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-007, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/nlsys.py, interconnect
 pub fn interconnect(syslist: Vec<DynSys>, opts: &InterconnectOptions) -> Result<InterconnectedSystem> {
     let mut check_unused = opts.check_unused;
@@ -1032,7 +1032,7 @@ pub fn interconnect(syslist: Vec<DynSys>, opts: &InterconnectOptions) -> Result<
 
 /// Purpose: Print-style table of signal sources and destinations (`connection_table`).
 /// Rationale: Returns the text python prints so callers decide where it goes.
-/// Reference: Req: SRS-NLSYS-009, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-008, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/nlsys.py, connection_table
 pub fn connection_table(sys: &mut InterconnectedSystem, show_names: bool, column_width: usize) -> String {
     sys.connection_table(show_names, column_width)
