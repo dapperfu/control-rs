@@ -11,11 +11,15 @@ pub mod frdata;
 pub mod iosys;
 pub mod linalg;
 pub mod lti;
+pub mod margins;
 pub mod mateqn;
 pub mod statesp;
 pub mod xferfcn;
 
 // wave-1 modules (each agent adds its own `pub mod` line and re-exports below)
+pub mod bdalg;
+pub mod sysnorm;
+pub mod flatsys;
 pub mod optimize;
 pub mod delay;
 pub mod dtime;
@@ -47,3 +51,7 @@ pub use statesp::{
 pub use xferfcn::{TransferFunction, ss2tf, tf, tf_from, tf_siso, tf_var, tfdata, zpk};
 pub use delay::pade;
 pub use dtime::{SampleSystemOptions, c2d, sample_system};
+pub use margins::{disk_margins, margin, phase_crossover_frequencies, stability_margins};
+pub use bdalg::{
+    Block, append, combine_tf, connect, feedback, negate, parallel, series, split_tf,
+};
