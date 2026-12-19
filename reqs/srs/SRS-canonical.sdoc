@@ -1,0 +1,98 @@
+[DOCUMENT]
+TITLE: SRS canonical: port of python-control control/canonical.py
+
+[REQUIREMENT]
+UID: SRS-CANONICAL-001
+TITLE: canonical_form
+STATEMENT: >>>
+control_rs::canonical SHALL provide canonical_form, a 1:1 port of python-control function ``canonical_form(xsys, form='reachable')`` from control/canonical.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Convert a system into canonical form.
+<<<
+COMMENT: >>>
+Ported from: control/canonical.py, canonical_form
+Reference (unverified, SSS-PROC-003): Book: T. Kailath, Linear Systems, Prentice-Hall, 1980
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-CANONICAL-002
+TITLE: reachable_form
+STATEMENT: >>>
+control_rs::canonical SHALL provide reachable_form, a 1:1 port of python-control function ``reachable_form(xsys)`` from control/canonical.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Convert a system into reachable canonical form.
+<<<
+COMMENT: >>>
+Ported from: control/canonical.py, reachable_form
+Reference (unverified, SSS-PROC-003): Book: T. Kailath, Linear Systems, Prentice-Hall, 1980
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-CANONICAL-003
+TITLE: observable_form
+STATEMENT: >>>
+control_rs::canonical SHALL provide observable_form, a 1:1 port of python-control function ``observable_form(xsys)`` from control/canonical.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Convert a system into observable canonical form.
+<<<
+COMMENT: >>>
+Ported from: control/canonical.py, observable_form
+Reference (unverified, SSS-PROC-003): Book: T. Kailath, Linear Systems, Prentice-Hall, 1980
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-CANONICAL-004
+TITLE: modal_form
+STATEMENT: >>>
+control_rs::canonical SHALL provide modal_form, a 1:1 port of python-control function ``modal_form(xsys, condmax=None, sort=False)`` from control/canonical.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Convert a system into modal canonical form.
+<<<
+COMMENT: >>>
+Ported from: control/canonical.py, modal_form
+Reference (unverified, SSS-PROC-003): Book: T. Kailath, Linear Systems, Prentice-Hall, 1980
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-CANONICAL-005
+TITLE: similarity_transform
+STATEMENT: >>>
+control_rs::canonical SHALL provide similarity_transform, a 1:1 port of python-control function ``similarity_transform(xsys, T, timescale=1, inverse=False)`` from control/canonical.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Similarity transformation, with optional time rescaling.
+<<<
+COMMENT: >>>
+Ported from: control/canonical.py, similarity_transform
+Reference (unverified, SSS-PROC-003): Book: T. Kailath, Linear Systems, Prentice-Hall, 1980
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-CANONICAL-006
+TITLE: bdschur
+STATEMENT: >>>
+control_rs::canonical SHALL provide bdschur, a 1:1 port of python-control function ``bdschur(a, condmax=None, sort=None)`` from control/canonical.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Block-diagonal Schur decomposition.
+<<<
+COMMENT: >>>
+Ported from: control/canonical.py, bdschur
+Reference (unverified, SSS-PROC-003): Book: T. Kailath, Linear Systems, Prentice-Hall, 1980
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
