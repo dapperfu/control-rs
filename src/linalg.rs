@@ -287,21 +287,58 @@ pub fn eigvals_generalized(a: MatRef<'_, f64>, e: MatRef<'_, f64>) -> Result<Vec
         let b = e[(0, 0)];
         return Ok(vec![if b == 0.0 { c64::new(f64::INFINITY, 0.0) } else { c64::new(a[(0, 0)] / b, 0.0) }]);
     }
-    let g = a
-        .generalized_eigen(e)
-        .map_err(|e| Error::LinAlg(format!("{e:?}")))?;
-    let (sa, sb) = (g.S_a(), g.S_b());
-    let (sa, sb) = (sa.column_vector(), sb.column_vector());
-    Ok((0..a.nrows())
-        .map(|i| {
-            let b = sb[i];
-            if b.norm() == 0.0 {
-                c64::new(f64::INFINITY, 0.0)
-            } else {
-                sa[i] / b
+    /* eigenvalues only: faer's `generalized_eigen` also computes eigenvectors
+     * and under-allocates that workspace for some complex pairs (panic) */
+    use faer::dyn_stack::{MemBuffer, MemStack};
+    use faer::linalg::evd::ComputeEigenvectors;
+    use faer::linalg::gevd::{gevd_real, gevd_scratch};
+    let n = a.nrows();
+    let (mut aa, mut bb) = (a.to_owned(), e.to_owned());
+    let (mut sre, mut sim, mut beta) = (
+        faer::diag::Diag::<f64>::zeros(n),
+        faer::diag::Diag::<f64>::zeros(n),
+        faer::diag::Diag::<f64>::zeros(n),
+    );
+    let par = faer::Par::Seq;
+    let mut mem = MemBuffer::new(gevd_scratch::<f64>(
+        n,
+        ComputeEigenvectors::No,
+        ComputeEigenvectors::No,
+        par,
+        Default::default(),
+    ));
+    gevd_real(
+        aa.as_mut(),
+        bb.as_mut(),
+        sre.as_mut(),
+        sim.as_mut(),
+        beta.as_mut(),
+        None,
+        None,
+        par,
+        MemStack::new(&mut mem),
+        Default::default(),
+    )
+    .map_err(|e| Error::LinAlg(format!("{e:?}")))?;
+    let (sre, sim, beta) = (sre.column_vector(), sim.column_vector(), beta.column_vector());
+    let mut out = Vec::with_capacity(n);
+    let mut i = 0;
+    while i < n {
+        if beta[i] == 0.0 {
+            out.push(c64::new(f64::INFINITY, 0.0));
+        } else {
+            out.push(c64::new(sre[i] / beta[i], sim[i] / beta[i]));
+            /* complex pairs are consecutive (positive imaginary part first);
+             * faer's second `beta` of a pair can be inconsistent, so use the
+             * conjugate as LAPACK's dggev guarantees */
+            if sim[i] != 0.0 && i + 1 < n {
+                out.push(out[out.len() - 1].conj());
+                i += 1;
             }
-        })
-        .collect())
+        }
+        i += 1;
+    }
+    Ok(out)
 }
 
 /// Singular values in descending order (`np.linalg.svd(a, compute_uv=False)`).
