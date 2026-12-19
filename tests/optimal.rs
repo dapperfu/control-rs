@@ -312,3 +312,29 @@ fn test_mpc_iosystem_rename() {
     assert_eq!(m2.state_labels(), states.as_slice());
     assert_eq!(m2.name(), "mpc_relabeled");
 }
+
+#[test]
+fn test_constraint_specification() {
+    let sys = ss(mat(&[&[1.0, 1.0], &[0.0, 1.0]]).unwrap(), mat(&[&[1.0], &[0.5]]).unwrap(), eye(2), Mat::zeros(2, 1), &IoOptions::dt(Timebase::Discrete(1.0))).unwrap();
+    let ds: DynSys = Arc::new(sys.clone());
+    let pm1 = mat(&[&[1.0], &[-1.0]]).unwrap();
+    let box4 = mat(&[&[1.0, 0.0], &[0.0, 1.0], &[-1.0, 0.0], &[0.0, -1.0]]).unwrap();
+    let lists: Vec<Vec<TrajectoryConstraint>> = vec![
+        vec![TrajectoryConstraint::Linear { a: eye(3), lb: vec![-5.0, -5.0, -1.0], ub: vec![5.0, 5.0, 1.0] }],
+        vec![state_range_constraint(&sys, &[-5.0, -5.0], &[5.0, 5.0]).unwrap(), input_range_constraint(&sys, &[-1.0], &[1.0]).unwrap()],
+        vec![state_range_constraint(&sys, &[-5.0, -5.0], &[5.0, 5.0]).unwrap(), input_poly_constraint(&sys, &pm1, &[1.0, 1.0]).unwrap()],
+        vec![state_poly_constraint(&sys, &box4, &[5.0; 4]).unwrap(), input_poly_constraint(&sys, &pm1, &[1.0, 1.0]).unwrap()],
+        vec![output_range_constraint(ds.clone(), &[-5.0, -5.0], &[5.0, 5.0]).unwrap(), input_poly_constraint(&sys, &pm1, &[1.0, 1.0]).unwrap()],
+        vec![output_poly_constraint(ds.clone(), &box4, &[5.0; 4]).unwrap(), input_poly_constraint(&sys, &pm1, &[1.0, 1.0]).unwrap()],
+        vec![TrajectoryConstraint::Nonlinear { fun: Arc::new(|x: &[f64], u: &[f64]| vec![x[0], x[1], u[0]]), lb: vec![-5.0, -5.0, -1.0], ub: vec![5.0, 5.0, 1.0] }],
+    ];
+    let cost = quadratic_cost(&sys, Some(&eye(2)), Some(&eye(1)), None, None).unwrap();
+    for (k, cons) in lists.into_iter().enumerate() {
+        let ocp = Arc::new(
+            OptimalControlProblem::new(ds.clone(), &[0.0, 1.0, 2.0, 3.0, 4.0], cost.clone(), OcpOptions { trajectory_constraints: cons, terminal_cost: Some(cost.clone()), ..Default::default() }).unwrap(),
+        );
+        let res = ocp.compute_trajectory(&[4.0, 0.0], None).unwrap();
+        // python: decimal=3 against the MPT3 solution
+        assert_vec_close(&res.inputs[0], &[-1.0, -1.0, 0.1393, 0.3361, 0.0], 0.0, 1.5e-3, &format!("case {k}"));
+    }
+}
