@@ -2,7 +2,7 @@
 
 use crate::error::{Error, Result};
 use crate::iosys::{InputOutputSystem, Timebase};
-use crate::linalg::{Mat, eigvals, matrix_rank, solve, svd};
+use crate::linalg::{Mat, eigvals, matrix_rank, singular_values, solve, svd};
 use crate::lti::{Lti, System};
 use crate::mateqn::{MateqnOptions, lyap};
 use crate::statesp::StateSpace;
@@ -11,7 +11,7 @@ use rlicot::t::tb01::{Tb01ldJoba, tb01kd};
 use rlicot::types::Dico;
 
 /// Purpose: Hankel singular values of a stable continuous-time system (`hankel_singular_values`).
-/// Rationale: Gramians from the Lyapunov equations (python `gram`), then `sqrt(eig(Wo Wc))` sorted in decreasing order, as python.
+/// Rationale: Gramians from the Lyapunov equations (python `gram`). python takes `sqrt(eig(Wo Wc))`; the small eigenvalues of that non-symmetric product are ill-conditioned and come out negative or complex at large n (NaN at n=256), so the same values are computed as the singular values of `Ro' Rc` with `W = R R'` from the symmetric eigendecompositions (square-root method), which are non-negative by construction.
 /// Reference: Req: SRS-MODELSIMP-001, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/modelsimp.py, hankel_singular_values
 /// Reference: K. Zhou, J. C. Doyle, K. Glover, Robust and Optimal Control, Prentice Hall, 1996, Ch. 7
@@ -29,10 +29,21 @@ pub fn hankel_singular_values(sys: &StateSpace) -> Result<Vec<f64>> {
     let ctc = sys.c.transpose() * &sys.c;
     let wc = lyap(sys.a.as_ref(), bbt.as_ref(), None, None, &o)?;
     let wo = lyap(sys.a.transpose(), ctc.as_ref(), None, None, &o)?;
-    let w = eigvals((&wo * &wc).as_ref())?;
-    let mut hsv: Vec<f64> = w.iter().map(|e| e.re.sqrt()).collect();
-    hsv.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
+    let (rc, ro) = (gramian_factor(&wc)?, gramian_factor(&wo)?);
+    let mut hsv = singular_values((ro.transpose() * &rc).as_ref())?;
+    hsv.sort_by(|a, b| b.total_cmp(a));
     Ok(hsv)
+}
+
+/// Factor `R` with `W = R R'` of a symmetric positive semidefinite Gramian;
+/// rounding-level negative eigenvalues are clamped to zero.
+fn gramian_factor(w: &Mat<f64>) -> Result<Mat<f64>> {
+    let sym = Mat::from_fn(w.nrows(), w.ncols(), |i, j| 0.5 * (w[(i, j)] + w[(j, i)]));
+    let e = sym
+        .self_adjoint_eigen(faer::Side::Lower)
+        .map_err(|e| Error::LinAlg(format!("Gramian eigendecomposition: {e:?}")))?;
+    let (u, s) = (e.U(), e.S().column_vector());
+    Ok(Mat::from_fn(w.nrows(), w.ncols(), |i, j| u[(i, j)] * s[j].max(0.0).sqrt()))
 }
 
 /// Purpose: Alias of [`hankel_singular_values`] (`hsvd`).

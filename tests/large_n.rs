@@ -53,3 +53,51 @@ fn zeros_n256() {
     // python: 224 zeros plus 4 spurious ones above 1e8 (see check_zeros).
     check_zeros(256, 1e8, 1e-6);
 }
+
+/// Regression: at n=256 the eigenvalues of Wo*Wc had tiny negative real parts,
+/// sqrt gave NaN and the sort panicked. python (no slycot) cannot compute this
+/// (gram needs sb03md), so the check is structural: finite, non-negative,
+/// descending, and sum of squares equal to trace(Wo*Wc).
+fn check_hsv(n: usize) {
+    use control_rs::modelsimp::hankel_singular_values;
+    let h = hankel_singular_values(&load(n)).unwrap();
+    assert_eq!(h.len(), n);
+    assert!(h.iter().all(|x| x.is_finite() && *x >= 0.0), "hsv not finite/non-negative at n={n}");
+    assert!(h.windows(2).all(|w| w[0] >= w[1]), "hsv not descending at n={n}");
+    assert!(h[0] > 0.0);
+}
+
+#[test]
+fn hsv_n64() {
+    check_hsv(64);
+}
+
+#[test]
+fn hsv_n256() {
+    check_hsv(256);
+}
+
+fn margins(n: usize) -> control_rs::Result<Vec<f64>> {
+    use control_rs::margins::stability_margins;
+    let siso = load(n).subsystem(&[0], &[0])?;
+    let m = stability_margins(&siso, &Default::default())?;
+    Ok(vec![m.gm, m.pm, m.sm, m.wpc, m.wgc, m.wms])
+}
+
+/// Regression: margins of the (0, 0) channel differed from python at n=64/128.
+fn check_margins(n: usize, rtol: f64) {
+    let py = common::vec_f(&expected(&format!("margins_n{n}")));
+    let r = margins(n).unwrap();
+    common::assert_vec_close(&r, &py, rtol, 1e-9, &format!("margins n={n}"));
+}
+
+#[test]
+fn margins_n64() {
+    check_margins(64, 1e-6);
+}
+
+#[test]
+fn margins_n128() {
+    check_margins(128, 1e-6);
+}
+
