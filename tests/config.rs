@@ -143,3 +143,24 @@ fn test_change_default_dt_static() {
     assert_eq!(s.dt(), Timebase::Unspecified);
     reset_defaults();
 }
+
+/// TestConfig.test_system_indexing: indexed-system name prefix/suffix.
+#[test]
+fn test_system_indexing() {
+    let _g = lock();
+    use control_rs::iosys::{InputOutputSystem, IoOptions, Timebase};
+    reset_defaults();
+    let p = |v: &[f64]| v.to_vec();
+    let sys = control_rs::xferfcn::tf(
+        vec![vec![p(&[1.0]), p(&[2.0]), p(&[3.0])], vec![p(&[3.0]), p(&[4.0]), p(&[5.0])]],
+        vec![vec![p(&[1.0, 2.0]), p(&[1.0, 3.0]), p(&[1.0, 4.0])], vec![p(&[1.0, 4.0]), p(&[1.0, 5.0]), p(&[1.0, 6.0])]],
+        &IoOptions::dt(Timebase::Discrete(0.5)),
+    )
+    .unwrap();
+    let s1 = sys.subsystem(&[1], &[1, 2]).unwrap();
+    assert_eq!(s1.name(), format!("{}$indexed", sys.name()));
+    set_defaults("iosys", &[("indexed_system_name_prefix", json!("PRE")), ("indexed_system_name_suffix", json!("POST"))]).unwrap();
+    let s2 = sys.subsystem(&[1], &[1, 2]).unwrap();
+    assert_eq!(s2.name(), format!("PRE{}POST", sys.name()));
+    reset_defaults();
+}
