@@ -16,6 +16,7 @@ pub mod statesp;
 pub mod xferfcn;
 
 // wave-1 modules (each agent adds its own `pub mod` line and re-exports below)
+pub mod ode;
 
 pub use config::{
     defaults, reset_defaults, set_defaults, use_fbs_defaults, use_legacy_defaults,
