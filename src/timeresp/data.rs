@@ -94,6 +94,20 @@ impl NdArray {
         }
         (0..self.shape[0]).map(|i| self.index0(i)?.to_vec2()).collect()
     }
+    /// Reshape to `(n0, n1, -1)` nested vectors (python `a.reshape(n0, n1, -1)`).
+    pub fn reshape3(&self, n0: usize, n1: usize) -> Result<Vec<Vec<Vec<f64>>>> {
+        let n = self.size();
+        if n0 * n1 == 0 {
+            return Ok(vec![vec![vec![]; n1]; n0]);
+        }
+        if n % (n0 * n1) != 0 {
+            return Err(Error::Value(format!("cannot reshape array of size {n} into ({n0}, {n1}, -1)")));
+        }
+        let n2 = n / (n0 * n1);
+        Ok((0..n0)
+            .map(|i| (0..n1).map(|j| self.data[(i * n1 + j) * n2..(i * n1 + j + 1) * n2].to_vec()).collect())
+            .collect())
+    }
     /// Remove all length-1 dimensions (`np.squeeze`).
     pub fn squeeze(&self) -> NdArray {
         NdArray { shape: self.shape.iter().copied().filter(|&n| n != 1).collect(), data: self.data.clone() }
@@ -551,7 +565,7 @@ impl TimeResponseData {
 
     /// Plot the response (`plot` method, see `time_response_plot`).
     pub fn plot(&self, opts: &crate::timeplot::TimeResponsePlotOptions) -> Result<crate::ctrlplot::ControlPlot> {
-        crate::timeplot::time_response_plot(&TimeResponseList(vec![self.clone()]), opts)
+        crate::timeplot::time_response_plot(self, opts)
     }
 }
 
@@ -578,6 +592,6 @@ impl DerefMut for TimeResponseList {
 impl TimeResponseList {
     /// Plot all responses as overlaid traces on one set of axes.
     pub fn plot(&self, opts: &crate::timeplot::TimeResponsePlotOptions) -> Result<crate::ctrlplot::ControlPlot> {
-        crate::timeplot::time_response_plot(self, opts)
+        crate::timeplot::time_response_list_plot(self, opts)
     }
 }

@@ -42,7 +42,7 @@ pub fn balance_scale(a: &Mat<f64>) -> (Mat<f64>, Vec<f64>) {
                 continue;
             }
             let mut g = r / 2.0;
-            let mut f = 1.0;
+            let mut f: f64 = 1.0;
             let s = c + r;
             while c < g && f.max(c).max(ca) < sfmax2 && r.min(g).min(ra) > sfmin2 {
                 f *= 2.0;

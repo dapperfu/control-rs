@@ -11,6 +11,8 @@ pub mod frdata;
 pub mod iosys;
 pub mod linalg;
 pub mod lti;
+pub mod nichols;
+pub mod freqplot;
 pub mod margins;
 pub mod mateqn;
 pub mod statesp;
@@ -21,6 +23,7 @@ pub mod bdalg;
 pub mod canonical;
 pub mod modelsimp;
 pub mod sysnorm;
+pub mod statefbk;
 pub mod robust;
 pub mod flatsys;
 pub mod nlsys;
@@ -29,6 +32,8 @@ pub mod delay;
 pub mod dtime;
 pub mod ctrlplot;
 pub mod ode;
+pub mod timeplot;
+pub mod timeresp;
 
 pub use config::{
     defaults, reset_defaults, set_defaults, use_fbs_defaults, use_legacy_defaults,
@@ -66,3 +71,5 @@ pub use modelsimp::{
     MarkovOptions, ModelReductionOptions, balanced_reduction, balred, eigensys_realization, era,
     hankel_singular_values, hsvd, markov, minimal_realization, minreal, model_reduction, modred,
 };
+pub use freqplot::{FrequencyResponseList, NyquistResponseData, NyquistResponseList, bode, bode_plot, gangof4, gangof4_plot, gangof4_response, nyquist, nyquist_plot, nyquist_response, singular_values_plot, singular_values_response};
+pub use nichols::{nichols, nichols_grid, nichols_plot};
