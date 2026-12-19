@@ -43,6 +43,10 @@ pub fn tf_var(var: &str) -> Result<TransferFunction> {
 
 /// `tf(sys)`: convert an LTI system to a transfer function and apply names.
 pub fn tf_from(sys: &System, opts: &IoOptions) -> Result<TransferFunction> {
+    // python's tf(sys) dispatches a StateSpace to ss2tf (naming included)
+    if let System::Ss(s) = sys {
+        return ss2tf(s, opts);
+    }
     let mut t = sys.to_tf()?;
     opts.apply(&mut t)?;
     Ok(t)

@@ -227,3 +227,245 @@ fn test_rss() {
     let cont = RssOptions { io: IoOptions::dt(Timebase::Continuous), ..Default::default() };
     assert!(matches!(drss(2, 1, 1, &cont), Err(control_rs::Error::Value(m)) if m.contains("continuous timebase")));
 }
+
+// ---- simulation comparisons against forced_response ----
+
+use control_rs::timeresp::{ForcedResponseOptions, forced_response};
+
+fn tvec() -> Vec<f64> {
+    control_rs::linalg::linspace(0.0, 10.0, 100)
+}
+
+fn mimo1() -> StateSpace {
+    StateSpace::new(
+        mat(&[&[-1.0, 1.0], &[0.0, -2.0]]).unwrap(),
+        mat(&[&[1.0, 0.0], &[0.0, 1.0]]).unwrap(),
+        mat(&[&[1.0, 0.0], &[0.0, 1.0]]).unwrap(),
+        mat(&[&[0.0, 0.0], &[0.0, 0.0]]).unwrap(),
+    )
+    .unwrap()
+}
+
+fn mimo2() -> StateSpace {
+    StateSpace::new(
+        mat(&[&[-1.0, 1.0], &[0.0, -2.0]]).unwrap(),
+        mat(&[&[0.0, 1.0], &[1.0, 0.0]]).unwrap(),
+        mat(&[&[1.0, 0.0], &[0.0, 1.0]]).unwrap(),
+        mat(&[&[0.0, 0.0], &[0.0, 0.0]]).unwrap(),
+    )
+    .unwrap()
+}
+
+fn lti_y(lti: &StateSpace, t: &[f64], u: &[Vec<f64>], x0: &[f64]) -> Vec<Vec<f64>> {
+    let r = forced_response(
+        &System::Ss(lti.clone()),
+        Some(t),
+        &ForcedResponseOptions {
+            inputs: control_rs::timeresp::ArrayArg::Vec2(u.to_vec()),
+            initial_state: control_rs::timeresp::ArrayArg::Vec1(x0.to_vec()),
+            squeeze: Some(false),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    r.outputs().unwrap().to_vec2().unwrap()
+}
+
+fn ios_y(ios: &dyn nl::NlDynamics, t: &[f64], u: &[Vec<f64>], x0: &[f64]) -> Vec<Vec<f64>> {
+    nl::input_output_response(ios, t, u, x0, &IoResponseOptions::default()).unwrap().outputs
+}
+
+/// python: assert_allclose(..., atol=0.002, rtol=0) (integrator tolerance).
+fn assert_y(a: &[Vec<f64>], b: &[Vec<f64>], atol: f64) {
+    assert_eq!(a.len(), b.len());
+    for (ra, rb) in a.iter().zip(b) {
+        for (x, y) in ra.iter().zip(rb) {
+            assert!((x - y).abs() <= atol, "{x} vs {y}");
+        }
+    }
+}
+
+fn differs(a: &[Vec<f64>], b: &[Vec<f64>]) -> bool {
+    a.iter().zip(b).any(|(ra, rb)| ra.iter().zip(rb).any(|(x, y)| (x - y).abs() >= 1e-3))
+}
+
+fn sin_u() -> Vec<Vec<f64>> {
+    vec![tvec().iter().map(|t| t.sin()).collect()]
+}
+
+fn sincos_u() -> Vec<Vec<f64>> {
+    let t = tvec();
+    vec![t.iter().map(|t| t.sin()).collect(), t.iter().map(|t| t.cos()).collect()]
+}
+
+fn arc(s: StateSpace) -> nl::DynSys {
+    Arc::new(s)
+}
+
+/// TestIOSys.test_linear_iosys
+#[test]
+fn test_linear_iosys() {
+    let lin = siso_linsys();
+    for (x, u) in [([0.0, 0.0], 0.0), ([1.0, 0.0], 0.0), ([0.0, 1.0], 0.0), ([0.0, 0.0], 1.0)] {
+        let rhs = nl::NlDynamics::rhs(&lin, 0.0, &x, &[u], &Params::new()).unwrap();
+        let want = [-x[0] + x[1], -2.0 * x[1] + u];
+        assert_eq!(rhs, want);
+    }
+    let t = tvec();
+    assert_y(&ios_y(&lin, &t, &sin_u(), &[0.0, 0.0]), &lti_y(&lin, &t, &sin_u(), &[0.0, 0.0]), 0.002);
+    let g = StateSpace::static_gain(mat(&[&[1.0]]).unwrap(), None).unwrap();
+    assert_eq!(g.dt(), Timebase::Unspecified);
+    let g = StateSpace::static_gain(mat(&[&[1.0]]).unwrap(), Some(Timebase::Discrete(0.1))).unwrap();
+    assert_eq!(g.dt(), Timebase::Discrete(0.1));
+}
+
+/// TestIOSys.test_tf2io (FutureWarning is python-only)
+#[test]
+fn test_tf2io() {
+    let lin = siso_linsys();
+    let tfsys = ss2tf(&lin, &IoOptions::default()).unwrap();
+    let io = control_rs::statesp::tf2io(&tfsys, &IoOptions::default()).unwrap();
+    let t = tvec();
+    assert_y(&ios_y(&io, &t, &sin_u(), &[0.0, 0.0]), &lti_y(&lin, &t, &sin_u(), &[0.0, 0.0]), 0.002);
+    let s = control_rs::xferfcn::tf(vec![vec![vec![1.0, 0.0]]], vec![vec![vec![1.0]]], &IoOptions::default()).unwrap();
+    assert!(matches!(control_rs::statesp::tf2io(&s, &IoOptions::default()), Err(control_rs::Error::Value(_))));
+}
+
+/// TestIOSys.test_sstf_rename
+#[test]
+fn test_sstf_rename() {
+    let sys = rss(4, 1, 1, &RssOptions::default()).unwrap();
+    let names = |i: &str, o: &str| IoOptions { inputs: Some(i.into()), outputs: Some(o.into()), ..Default::default() };
+    let s2 = control_rs::statesp::ss_from(&System::Ss(sys.clone()), &names("u1", "y1")).unwrap();
+    assert_eq!(s2.input_labels(), ["u1"]);
+    assert_eq!(s2.output_labels(), ["y1"]);
+    assert_eq!(s2.name(), sys.name());
+    let t = control_rs::xferfcn::tf_from(&System::Ss(sys.clone()), &names("a", "c")).unwrap();
+    assert_eq!(t.input_labels(), ["a"]);
+    assert_eq!(t.output_labels(), ["c"]);
+    assert_ne!(t.name(), s2.name());
+}
+
+fn predprey() -> nl::NonlinearIOSystem {
+    nl::nlsys(
+        Some(nl::sysfn(|_t, x, _u, _p| {
+            let (r, d, b, k, a, c) = (2.0, 0.7, 0.3, 10.0, 8.0, 4.0);
+            vec![
+                r * x[0] * (1.0 - x[0] / k) - a * x[1] * x[0] / (c + x[0]),
+                b * a * x[1] * x[0] / (c + x[0]) - d * x[1],
+            ]
+        })),
+        None,
+        Params::new(),
+        &IoOptions { states: Some(2.into()), inputs: Some(1.into()), outputs: Some(2.into()), ..Default::default() },
+    )
+    .unwrap()
+}
+
+/// TestIOSys.test_nonlinear_iosys
+#[test]
+fn test_nonlinear_iosys() {
+    let t = tvec();
+    let zero = vec![vec![0.0; t.len()]];
+    let y = ios_y(&predprey(), &t, &zero, &[0.0, 0.0]);
+    assert!(y.iter().flatten().all(|v| v.abs() < 1e-6));
+    ios_y(&predprey(), &t, &zero, &[0.5, 0.5]);
+
+    let lin = siso_linsys();
+    let (a, b, c) = (lin.a.clone(), lin.b.clone(), lin.c.clone());
+    let nlin = nl::nlsys(
+        Some(nl::sysfn(move |_t, x, u, _p| (0..2).map(|i| a[(i, 0)] * x[0] + a[(i, 1)] * x[1] + b[(i, 0)] * u[0]).collect())),
+        Some(nl::sysfn(move |_t, x, _u, _p| vec![c[(0, 0)] * x[0] + c[(0, 1)] * x[1]])),
+        Params::new(),
+        &IoOptions { states: Some(2.into()), inputs: Some(1.into()), outputs: Some(1.into()), ..Default::default() },
+    )
+    .unwrap();
+    assert_y(&ios_y(&nlin, &t, &sin_u(), &[0.0, 0.0]), &lti_y(&lin, &t, &sin_u(), &[0.0, 0.0]), 0.002);
+}
+
+/// TestIOSys.test_summer
+#[test]
+fn test_summer() {
+    let t = tvec();
+    let l = mimo1();
+    let lin = l.add(&l).unwrap();
+    let ios = nl::ops::parallel(arc(l.clone().with_name("linio1").unwrap()), arc(l.with_name("linio2").unwrap()), 1.0).unwrap();
+    assert_y(&ios_y(&ios, &t, &sincos_u(), &[0.0; 4]), &lti_y(&lin, &t, &sincos_u(), &[0.0; 4]), 0.002);
+}
+
+/// TestIOSys.test_rmul: u^2 -> linear -> y^2
+#[test]
+fn test_rmul() {
+    let t = tvec();
+    let sq = || -> nl::DynSys {
+        Arc::new(
+            nl::nlsys(None, Some(nl::sysfn(|_t, _x, u, _p| vec![u[0] * u[0]])), Params::new(), &IoOptions {
+                inputs: Some(1.into()),
+                outputs: Some(1.into()),
+                ..Default::default()
+            })
+            .unwrap(),
+        )
+    };
+    let sys1 = nl::ops::series(arc(siso_linsys()), sq()).unwrap();
+    let sys2 = nl::ops::series(sq(), Arc::new(sys1)).unwrap();
+    let u = sin_u();
+    let u2 = vec![u[0].iter().map(|v| v * v).collect()];
+    let ios = ios_y(&sys2, &t, &u, &[0.0, 0.0]);
+    let lti = lti_y(&siso_linsys(), &t, &u2, &[0.0, 0.0]);
+    let lti2 = vec![lti[0].iter().map(|v| v * v).collect::<Vec<_>>()];
+    // python: decimal=3
+    assert_y(&ios, &lti2, 1.5e-3);
+}
+
+/// TestIOSys.test_bdalg_functions
+#[test]
+fn test_bdalg_functions() {
+    let t = tvec();
+    let (l1, l2) = (mimo1(), mimo2());
+    let u = sincos_u();
+    let x0 = [0.0; 4];
+    let ser = ios_y(&nl::ops::series(arc(l1.clone()), arc(l2.clone())).unwrap(), &t, &u, &x0);
+    assert_y(&ser, &lti_y(&l2.mul(&l1).unwrap(), &t, &u, &x0), 0.002);
+    assert!(differs(&lti_y(&l1.mul(&l2).unwrap(), &t, &u, &x0), &ser));
+    let par = ios_y(&nl::ops::parallel(arc(l1.clone()), arc(l2.clone()), 1.0).unwrap(), &t, &u, &x0);
+    assert_y(&par, &lti_y(&l1.add(&l2).unwrap(), &t, &u, &x0), 0.002);
+    let neg = ios_y(&nl::ops::negate(arc(l1.clone())).unwrap(), &t, &u, &[0.0; 2]);
+    assert_y(&neg, &lti_y(&l1.neg().unwrap(), &t, &u, &[0.0; 2]), 0.002);
+    let fb = ios_y(&nl::ops::feedback(arc(l1.clone()), arc(l2.clone()), -1.0, None).unwrap(), &t, &u, &x0);
+    assert_y(&fb, &lti_y(&l1.feedback(&l2, -1.0).unwrap(), &t, &u, &x0), 0.002);
+}
+
+/// TestIOSys.test_algebraic_functions
+#[test]
+fn test_algebraic_functions() {
+    let t = tvec();
+    let (l1, l2) = (mimo1(), mimo2());
+    let u = sincos_u();
+    let x0 = [0.0; 4];
+    let mul = ios_y(&nl::ops::series(arc(l1.clone()), arc(l2.clone())).unwrap(), &t, &u, &x0);
+    assert_y(&mul, &lti_y(&l2.mul(&l1).unwrap(), &t, &u, &x0), 0.002);
+    let sub = ios_y(&nl::ops::parallel(arc(l1.clone()), arc(l2.clone()), -1.0).unwrap(), &t, &u, &x0);
+    assert_y(&sub, &lti_y(&l1.sub(&l2).unwrap(), &t, &u, &x0), 0.002);
+    assert!(differs(&lti_y(&l2.sub(&l1).unwrap(), &t, &u, &x0), &sub));
+}
+
+/// TestIOSys.test_nonsquare_bdalg
+#[test]
+fn test_nonsquare_bdalg() {
+    let t = tvec();
+    let a = mat(&[&[-1.0, 1.0, 0.0], &[0.0, -2.0, 0.0], &[0.0, 0.0, -3.0]]).unwrap();
+    let s23 = StateSpace::new(a.clone(), mat(&[&[1.0, 0.0], &[0.0, 1.0], &[1.0, 1.0]]).unwrap(), control_rs::Mat::identity(3, 3), control_rs::Mat::zeros(3, 2)).unwrap();
+    let s32 = StateSpace::new(a, control_rs::Mat::identity(3, 3), mat(&[&[1.0, 0.0, 1.0], &[0.0, 1.0, -1.0]]).unwrap(), control_rs::Mat::zeros(2, 3)).unwrap();
+    let u2 = sincos_u();
+    let mut u3 = sincos_u();
+    u3.push(t.clone());
+    let x0 = [0.0; 6];
+    let m1 = ios_y(&nl::ops::series(arc(s23.clone()), arc(s32.clone())).unwrap(), &t, &u2, &x0);
+    assert_y(&m1, &lti_y(&s32.mul(&s23).unwrap(), &t, &u2, &x0), 0.002);
+    let m2 = ios_y(&nl::ops::series(arc(s32.clone()), arc(s23.clone())).unwrap(), &t, &u3, &x0);
+    assert_y(&m2, &lti_y(&s23.mul(&s32).unwrap(), &t, &u3, &x0), 0.002);
+    let fb = ios_y(&nl::ops::feedback(arc(s32.clone()), arc(s23.clone()), -1.0, None).unwrap(), &t, &u3, &x0);
+    assert_y(&fb, &lti_y(&s32.feedback(&s23, -1.0).unwrap(), &t, &u3, &x0), 0.002);
+    assert!(matches!(nl::ops::series(arc(s32.clone()), arc(s32)), Err(control_rs::Error::Value(_))));
+}
