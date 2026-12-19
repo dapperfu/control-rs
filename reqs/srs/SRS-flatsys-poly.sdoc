@@ -1,0 +1,19 @@
+[DOCUMENT]
+TITLE: SRS flatsys/poly: port of python-control control/flatsys/poly.py
+
+[REQUIREMENT]
+UID: SRS-FLATSYS-POLY-001
+TITLE: PolyFamily
+STATEMENT: >>>
+control_rs::flatsys::poly SHALL provide struct/trait PolyFamily, a 1:1 port of python-control class ``PolyFamily`` from control/flatsys/poly.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Polynomial basis functions.
+<<<
+COMMENT: >>>
+Ported from: control/flatsys/poly.py, PolyFamily
+Reference (unverified, SSS-PROC-003): M. J. van Nieuwstadt, Trajectory Generation for Nonlinear Control Systems, PhD thesis, California Institute of Technology, 1997
+Reference (unverified, SSS-PROC-003): M. B. Milam, Real-Time Optimal Trajectory Generation for Constrained Dynamical Systems, PhD thesis, California Institute of Technology, 2003
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
