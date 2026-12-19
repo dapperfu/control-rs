@@ -72,11 +72,11 @@ def groups():
              "tp": "Test plans"}
     out = []
     for key, label in names.items():
-        files = sorted((DOCS / "reqs" / "reqs" / key).glob("*.html"))
+        files = sorted((DOCS / "reqs" / "reqs" / key).glob("*.sdoc.html"))
         if not files:
             continue
         items = "".join(
-            f'<li><a href="{html.escape(str(f.relative_to(DOCS)))}">{html.escape(f.stem)}</a></li>'
+            f'<li><a href="{html.escape(str(f.relative_to(DOCS)))}">{html.escape(f.name.removesuffix(".sdoc.html"))}</a></li>'
             for f in files)
         out.append(f"<h3>{label}</h3><ul class=\"docs\">{items}</ul>")
     return "\n".join(out)
