@@ -318,3 +318,20 @@ fn test_connection_table() {
     assert!(tab.contains("| sum"));
     let _ = Mat::<f64>::zeros(0, 0);
 }
+
+/// nlsys_test.py / timeresp: input_output_response returns TimeResponseData in python.
+#[test]
+fn test_input_output_response_time_response_data() {
+    let t: Vec<f64> = (0..11).map(|k| k as f64 * 0.1).collect();
+    let r = input_output_response(&pendulum(), &t, &[vec![0.5]], &[0.1, 0.0], &IoResponseOptions::default()).unwrap();
+    let d = control_rs::timeresp::TimeResponseData::try_from(r.clone()).unwrap();
+    assert_eq!(d.time(), &t[..]);
+    assert_eq!(d.y.shape, vec![2, 11]);
+    assert_eq!(d.x.as_ref().unwrap().shape, vec![2, 11]);
+    assert_eq!(d.u.as_ref().unwrap().shape, vec![1, 11]);
+    assert_eq!(d.y.get(&[1, 5]).unwrap(), r.outputs[1][5]);
+    assert_eq!(d.x.as_ref().unwrap().get(&[0, 10]).unwrap(), r.states[0][10]);
+    assert_eq!(d.ninputs, 1);
+    assert_eq!(d.nstates, 2);
+    assert!(d.success);
+}

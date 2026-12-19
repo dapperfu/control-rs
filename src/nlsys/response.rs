@@ -205,3 +205,43 @@ pub fn input_output_response(
         }
     }
 }
+
+fn rows_to_ndarray(rows: &[Vec<f64>], nt: usize) -> crate::timeresp::NdArray {
+    crate::timeresp::NdArray { shape: vec![rows.len(), nt], data: rows.iter().flatten().copied().collect() }
+}
+
+impl InputOutputResponse {
+    /// Purpose: Express a nonlinear simulation result as the common `TimeResponseData` python returns from `input_output_response`.
+    /// Rationale: The simulator keeps its row-per-signal layout; this conversion fills the same TimeResponseData fields python sets (labels, sysname, title, issiso, success, message), so nonlinear and linear responses share one type for plotting and post-processing.
+    /// Reference: Req: SRS-NLSYS-004, SRS-TIMERESP-006, plans/20261219_124159_port-python-control-to-rust.md
+    /// Reference: python-control/control/nlsys.py, input_output_response (return TimeResponseData(...))
+    pub fn to_time_response_data(&self) -> Result<crate::timeresp::TimeResponseData> {
+        use crate::timeresp::{TimeResponseData, TimeResponseDataOptions};
+        let nt = self.time.len();
+        let opts = TimeResponseDataOptions {
+            states: Some(rows_to_ndarray(&self.states, nt)),
+            inputs: Some(rows_to_ndarray(&self.inputs, nt)),
+            issiso: Some(self.issiso),
+            output_labels: Some(self.output_labels.clone()),
+            state_labels: Some(self.state_labels.clone()),
+            input_labels: Some(self.input_labels.clone()),
+            title: Some(format!("Input/output response for {}", self.sysname)),
+            sysname: Some(self.sysname.clone()),
+            success: self.success,
+            message: self.message.clone(),
+            ..Default::default()
+        };
+        TimeResponseData::new(self.time.clone(), rows_to_ndarray(&self.outputs, nt), opts)
+    }
+}
+
+impl TryFrom<InputOutputResponse> for crate::timeresp::TimeResponseData {
+    type Error = Error;
+    /// Purpose: `TryFrom` form of [`InputOutputResponse::to_time_response_data`].
+    /// Rationale: Lets callers write `TimeResponseData::try_from(resp)?`.
+    /// Reference: Req: SRS-NLSYS-004, plans/20261219_124159_port-python-control-to-rust.md
+    /// Reference: python-control/control/nlsys.py, input_output_response
+    fn try_from(r: InputOutputResponse) -> Result<Self> {
+        r.to_time_response_data()
+    }
+}
