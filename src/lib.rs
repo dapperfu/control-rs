@@ -1,0 +1,42 @@
+//! control_rs: a 1:1 Rust port of python-control.
+//!
+//! Module layout mirrors `control/<module>.py`; the crate root re-exports
+//! the public names of the python `control` namespace.
+
+pub mod config;
+pub mod ctrlutil;
+pub mod error;
+pub mod exception;
+pub mod frdata;
+pub mod iosys;
+pub mod linalg;
+pub mod lti;
+pub mod mateqn;
+pub mod statesp;
+pub mod xferfcn;
+
+// wave-1 modules (each agent adds its own `pub mod` line and re-exports below)
+
+pub use config::{
+    defaults, reset_defaults, set_defaults, use_fbs_defaults, use_legacy_defaults,
+    use_matlab_defaults,
+};
+pub use ctrlutil::{db2mag, issys, mag2db, unwrap};
+pub use error::{Error, Result};
+pub use exception::{cvxopt_check, pandas_check, slycot_check};
+pub use frdata::{FRD, FrequencyResponseData, frd, frd_from};
+pub use iosys::{
+    InputOutputSystem, IoOptions, IoSignals, NamedSignal, SignalSpec, Timebase, common_timebase,
+    iosys_repr, isctime, isdtime, issiso, timebase,
+};
+pub use linalg::{CMat, Mat, c64};
+pub use lti::{
+    FrequencyResponseOptions, Lti, System, bandwidth, damp, dcgain, evalfr, freqresp,
+    frequency_response, poles, zeros,
+};
+pub use mateqn::{care, dare, dlyap, lyap};
+pub use statesp::{
+    LinearICSystem, RssOptions, SampleMethod, StateSpace, drss, linfnorm, rss, ss, ss_from, ss2io,
+    ssdata, summing_junction, tf2io, tf2ss,
+};
+pub use xferfcn::{TransferFunction, ss2tf, tf, tf_from, tf_siso, tf_var, tfdata, zpk};

@@ -1,0 +1,768 @@
+//! Linear-algebra and polynomial helpers shared by all control_rs modules.
+//!
+//! Thin wrappers over `faer` with numpy/scipy semantics: polynomial
+//! coefficient vectors are ordered highest power first (numpy `poly1d`
+//! convention), `roots` follows `numpy.roots`, and `expm` follows
+//! `scipy.linalg.expm` (Padé approximant with scaling and squaring).
+
+pub use faer::{Mat, MatRef, c64};
+
+use crate::error::{Error, Result};
+
+/// Complex dense matrix.
+pub type CMat = Mat<c64>;
+
+// ---------------------------------------------------------------------------
+// Construction and reshaping
+// ---------------------------------------------------------------------------
+
+/// Build a matrix from row slices (`np.array([[..], [..]])`).
+///
+/// All rows must have the same length; a ragged input is a `Dimension` error.
+pub fn mat(rows: &[&[f64]]) -> Result<Mat<f64>> {
+    let nr = rows.len();
+    let nc = rows.first().map_or(0, |r| r.len());
+    if rows.iter().any(|r| r.len() != nc) {
+        return Err(Error::Dimension("rows of unequal length".into()));
+    }
+    Ok(Mat::from_fn(nr, nc, |i, j| rows[i][j]))
+}
+
+/// Build a matrix from owned rows.
+pub fn from_rows(rows: &[Vec<f64>]) -> Result<Mat<f64>> {
+    let v: Vec<&[f64]> = rows.iter().map(|r| r.as_slice()).collect();
+    mat(&v)
+}
+
+/// Convert a matrix to nested row vectors.
+pub fn to_rows(a: MatRef<'_, f64>) -> Vec<Vec<f64>> {
+    (0..a.nrows())
+        .map(|i| (0..a.ncols()).map(|j| a[(i, j)]).collect())
+        .collect()
+}
+
+/// Column vector (`n x 1`) from a slice.
+pub fn col(v: &[f64]) -> Mat<f64> {
+    Mat::from_fn(v.len(), 1, |i, _| v[i])
+}
+
+/// Row vector (`1 x n`) from a slice.
+pub fn row(v: &[f64]) -> Mat<f64> {
+    Mat::from_fn(1, v.len(), |_, j| v[j])
+}
+
+/// Zero matrix.
+pub fn zeros(r: usize, c: usize) -> Mat<f64> {
+    Mat::zeros(r, c)
+}
+
+/// Identity matrix.
+pub fn eye(n: usize) -> Mat<f64> {
+    Mat::identity(n, n)
+}
+
+/// Diagonal matrix from a slice.
+pub fn diag(v: &[f64]) -> Mat<f64> {
+    Mat::from_fn(v.len(), v.len(), |i, j| if i == j { v[i] } else { 0.0 })
+}
+
+/// Horizontal concatenation (`np.hstack`). Matrices with zero columns are
+/// skipped when checking row counts, as numpy does for empty blocks.
+pub fn hstack(blocks: &[MatRef<'_, f64>]) -> Result<Mat<f64>> {
+    let nr = blocks.iter().map(|b| b.nrows()).max().unwrap_or(0);
+    if blocks.iter().any(|b| b.nrows() != nr && b.ncols() != 0) {
+        return Err(Error::Dimension("hstack: row counts differ".into()));
+    }
+    let nc: usize = blocks.iter().map(|b| b.ncols()).sum();
+    let mut out = Mat::zeros(nr, nc);
+    let mut off = 0;
+    for b in blocks {
+        for j in 0..b.ncols() {
+            for i in 0..nr {
+                out[(i, off + j)] = b[(i, j)];
+            }
+        }
+        off += b.ncols();
+    }
+    Ok(out)
+}
+
+/// Vertical concatenation (`np.vstack`).
+pub fn vstack(blocks: &[MatRef<'_, f64>]) -> Result<Mat<f64>> {
+    let nc = blocks.iter().map(|b| b.ncols()).max().unwrap_or(0);
+    if blocks.iter().any(|b| b.ncols() != nc && b.nrows() != 0) {
+        return Err(Error::Dimension("vstack: column counts differ".into()));
+    }
+    let nr: usize = blocks.iter().map(|b| b.nrows()).sum();
+    let mut out = Mat::zeros(nr, nc);
+    let mut off = 0;
+    for b in blocks {
+        for i in 0..b.nrows() {
+            for j in 0..nc {
+                out[(off + i, j)] = b[(i, j)];
+            }
+        }
+        off += b.nrows();
+    }
+    Ok(out)
+}
+
+/// Block-diagonal matrix (`scipy.linalg.block_diag`).
+pub fn block_diag(blocks: &[MatRef<'_, f64>]) -> Mat<f64> {
+    let nr: usize = blocks.iter().map(|b| b.nrows()).sum();
+    let nc: usize = blocks.iter().map(|b| b.ncols()).sum();
+    let mut out = Mat::zeros(nr, nc);
+    let (mut r0, mut c0) = (0, 0);
+    for b in blocks {
+        for i in 0..b.nrows() {
+            for j in 0..b.ncols() {
+                out[(r0 + i, c0 + j)] = b[(i, j)];
+            }
+        }
+        r0 += b.nrows();
+        c0 += b.ncols();
+    }
+    out
+}
+
+/// Real matrix to complex.
+pub fn to_complex(a: MatRef<'_, f64>) -> CMat {
+    Mat::from_fn(a.nrows(), a.ncols(), |i, j| c64::new(a[(i, j)], 0.0))
+}
+
+/// Select rows and columns (`a[np.ix_(rows, cols)]`).
+pub fn select(a: MatRef<'_, f64>, rows: &[usize], cols: &[usize]) -> Mat<f64> {
+    Mat::from_fn(rows.len(), cols.len(), |i, j| a[(rows[i], cols[j])])
+}
+
+/// Largest absolute entry difference; `inf` if shapes differ.
+pub fn max_abs_diff(a: MatRef<'_, f64>, b: MatRef<'_, f64>) -> f64 {
+    if a.nrows() != b.nrows() || a.ncols() != b.ncols() {
+        return f64::INFINITY;
+    }
+    let mut m: f64 = 0.0;
+    for i in 0..a.nrows() {
+        for j in 0..a.ncols() {
+            m = m.max((a[(i, j)] - b[(i, j)]).abs());
+        }
+    }
+    m
+}
+
+/// `np.allclose(a, b, rtol, atol)` for real matrices.
+pub fn allclose(a: MatRef<'_, f64>, b: MatRef<'_, f64>, rtol: f64, atol: f64) -> bool {
+    if a.nrows() != b.nrows() || a.ncols() != b.ncols() {
+        return false;
+    }
+    (0..a.nrows()).all(|i| {
+        (0..a.ncols()).all(|j| (a[(i, j)] - b[(i, j)]).abs() <= atol + rtol * b[(i, j)].abs())
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Dense solvers
+// ---------------------------------------------------------------------------
+
+trait Field:
+    Copy + std::ops::Sub<Output = Self> + std::ops::Mul<Output = Self> + std::ops::Div<Output = Self>
+{
+    fn abs(self) -> f64;
+}
+impl Field for f64 {
+    fn abs(self) -> f64 {
+        f64::abs(self)
+    }
+}
+impl Field for c64 {
+    fn abs(self) -> f64 {
+        self.norm()
+    }
+}
+
+/// LU with partial pivoting, in place; returns pivots, or error on an exactly zero pivot.
+fn lu_solve<T: Field>(mut a: Vec<Vec<T>>, mut b: Vec<Vec<T>>) -> Result<Vec<Vec<T>>> {
+    let n = a.len();
+    let m = b.first().map_or(0, |r| r.len());
+    for k in 0..n {
+        let p = (k..n)
+            .max_by(|&i, &j| {
+                a[i][k]
+                    .abs()
+                    .partial_cmp(&a[j][k].abs())
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .unwrap_or(k);
+        if a[p][k].abs() == 0.0 || a[p][k].abs().is_nan() {
+            return Err(Error::LinAlg("Singular matrix".into()));
+        }
+        a.swap(k, p);
+        b.swap(k, p);
+        for i in k + 1..n {
+            let f = a[i][k] / a[k][k];
+            if f.abs() == 0.0 {
+                continue;
+            }
+            for j in k..n {
+                let t = a[k][j];
+                a[i][j] = a[i][j] - f * t;
+            }
+            for j in 0..m {
+                let t = b[k][j];
+                b[i][j] = b[i][j] - f * t;
+            }
+        }
+    }
+    for k in (0..n).rev() {
+        for j in 0..m {
+            let mut s = b[k][j];
+            for l in k + 1..n {
+                s = s - a[k][l] * b[l][j];
+            }
+            b[k][j] = s / a[k][k];
+        }
+    }
+    Ok(b)
+}
+
+fn to_vv<T: Copy>(a: MatRef<'_, T>) -> Vec<Vec<T>> {
+    (0..a.nrows())
+        .map(|i| (0..a.ncols()).map(|j| a[(i, j)]).collect())
+        .collect()
+}
+
+/// Solve `A X = B` (`np.linalg.solve`). Singular `A` gives `Error::LinAlg`.
+pub fn solve(a: MatRef<'_, f64>, b: MatRef<'_, f64>) -> Result<Mat<f64>> {
+    if a.nrows() != a.ncols() || a.nrows() != b.nrows() {
+        return Err(Error::Dimension("solve: incompatible dimensions".into()));
+    }
+    let x = lu_solve(to_vv(a), to_vv(b))?;
+    Ok(Mat::from_fn(b.nrows(), b.ncols(), |i, j| x[i][j]))
+}
+
+/// Complex `A X = B`.
+pub fn csolve(a: MatRef<'_, c64>, b: MatRef<'_, c64>) -> Result<CMat> {
+    if a.nrows() != a.ncols() || a.nrows() != b.nrows() {
+        return Err(Error::Dimension("solve: incompatible dimensions".into()));
+    }
+    let x = lu_solve(to_vv(a), to_vv(b))?;
+    Ok(Mat::from_fn(b.nrows(), b.ncols(), |i, j| x[i][j]))
+}
+
+/// Matrix inverse (`np.linalg.inv`).
+pub fn inv(a: MatRef<'_, f64>) -> Result<Mat<f64>> {
+    solve(a, eye(a.nrows()).as_ref())
+}
+
+/// Determinant.
+pub fn det(a: MatRef<'_, f64>) -> f64 {
+    if a.nrows() == 0 {
+        return 1.0;
+    }
+    a.determinant()
+}
+
+/// Eigenvalues of a general real square matrix (`np.linalg.eigvals`).
+pub fn eigvals(a: MatRef<'_, f64>) -> Result<Vec<c64>> {
+    if a.nrows() != a.ncols() {
+        return Err(Error::Dimension("eigvals: matrix must be square".into()));
+    }
+    if a.nrows() == 0 {
+        return Ok(vec![]);
+    }
+    if (0..a.nrows()).any(|i| (0..a.ncols()).any(|j| !a[(i, j)].is_finite())) {
+        return Err(Error::LinAlg("Array must not contain infs or NaNs".into()));
+    }
+    a.eigenvalues()
+        .map_err(|e| Error::LinAlg(format!("eigenvalue computation failed: {e:?}")))
+}
+
+/// Generalized eigenvalues of `(A, E)`; infinite eigenvalues are returned as `inf`.
+pub fn eigvals_generalized(a: MatRef<'_, f64>, e: MatRef<'_, f64>) -> Result<Vec<c64>> {
+    if a.nrows() == 0 {
+        return Ok(vec![]);
+    }
+    let g = a
+        .generalized_eigen(e)
+        .map_err(|e| Error::LinAlg(format!("{e:?}")))?;
+    let (sa, sb) = (g.S_a(), g.S_b());
+    let (sa, sb) = (sa.column_vector(), sb.column_vector());
+    Ok((0..a.nrows())
+        .map(|i| {
+            let b = sb[i];
+            if b.norm() == 0.0 {
+                c64::new(f64::INFINITY, 0.0)
+            } else {
+                sa[i] / b
+            }
+        })
+        .collect())
+}
+
+/// Singular values in descending order (`np.linalg.svd(a, compute_uv=False)`).
+pub fn singular_values(a: MatRef<'_, f64>) -> Result<Vec<f64>> {
+    if a.nrows() == 0 || a.ncols() == 0 {
+        return Ok(vec![]);
+    }
+    let mut s = a
+        .singular_values()
+        .map_err(|e| Error::LinAlg(format!("{e:?}")))?;
+    s.sort_by(|x, y| y.partial_cmp(x).unwrap_or(std::cmp::Ordering::Equal));
+    Ok(s)
+}
+
+/// Singular values of a complex matrix, descending.
+pub fn csingular_values(a: MatRef<'_, c64>) -> Result<Vec<f64>> {
+    if a.nrows() == 0 || a.ncols() == 0 {
+        return Ok(vec![]);
+    }
+    let mut s = a
+        .singular_values()
+        .map_err(|e| Error::LinAlg(format!("{e:?}")))?;
+    s.sort_by(|x, y| y.partial_cmp(x).unwrap_or(std::cmp::Ordering::Equal));
+    Ok(s)
+}
+
+/// Full SVD `A = U diag(s) V^T` (`np.linalg.svd`), singular values descending.
+pub fn svd(a: MatRef<'_, f64>) -> Result<(Mat<f64>, Vec<f64>, Mat<f64>)> {
+    let d = a.svd().map_err(|e| Error::LinAlg(format!("{e:?}")))?;
+    let s: Vec<f64> = d.S().column_vector().iter().copied().collect();
+    Ok((d.U().to_owned(), s, d.V().to_owned()))
+}
+
+/// Matrix rank (`np.linalg.matrix_rank`) with numpy's default tolerance.
+pub fn matrix_rank(a: MatRef<'_, f64>, tol: Option<f64>) -> Result<usize> {
+    let s = singular_values(a)?;
+    let tol = tol.unwrap_or_else(|| {
+        s.first().copied().unwrap_or(0.0) * a.nrows().max(a.ncols()) as f64 * f64::EPSILON
+    });
+    Ok(s.iter().filter(|&&x| x > tol).count())
+}
+
+/// Matrix 2-norm (largest singular value).
+pub fn norm2(a: MatRef<'_, f64>) -> Result<f64> {
+    Ok(singular_values(a)?.first().copied().unwrap_or(0.0))
+}
+
+/// 1-norm (maximum absolute column sum).
+pub fn norm1(a: MatRef<'_, f64>) -> f64 {
+    (0..a.ncols())
+        .map(|j| (0..a.nrows()).map(|i| a[(i, j)].abs()).sum::<f64>())
+        .fold(0.0, f64::max)
+}
+
+/// Infinity norm (maximum absolute row sum).
+pub fn norm_inf(a: MatRef<'_, f64>) -> f64 {
+    (0..a.nrows())
+        .map(|i| (0..a.ncols()).map(|j| a[(i, j)].abs()).sum::<f64>())
+        .fold(0.0, f64::max)
+}
+
+/// Purpose: Matrix exponential with `scipy.linalg.expm` semantics.
+/// Rationale: Higham (2005) scaling-and-squaring Padé algorithm, the method scipy is based on.
+/// Reference: Req: SRS-STATESP-001, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: N. J. Higham, The scaling and squaring method for the matrix exponential revisited, SIAM J. Matrix Anal. Appl. 26(4), 2005
+pub fn expm(a: MatRef<'_, f64>) -> Result<Mat<f64>> {
+    let n = a.nrows();
+    if n != a.ncols() {
+        return Err(Error::Dimension("expm: matrix must be square".into()));
+    }
+    if n == 0 {
+        return Ok(Mat::zeros(0, 0));
+    }
+    const B13: [f64; 14] = [
+        64764752532480000.,
+        32382376266240000.,
+        7771770303897600.,
+        1187353796428800.,
+        129060195264000.,
+        10559470521600.,
+        670442572800.,
+        33522128640.,
+        1323241920.,
+        40840800.,
+        960960.,
+        16380.,
+        182.,
+        1.,
+    ];
+    let thetas = [
+        (3usize, 1.495585217958292e-2),
+        (5, 2.539398330063230e-1),
+        (7, 9.504178996162932e-1),
+        (9, 2.097847961257068),
+    ];
+    let norm = norm1(a);
+    let id = eye(n);
+    let a = a.to_owned();
+    let pade = |a: &Mat<f64>, m: usize| -> Result<Mat<f64>> {
+        let c: Vec<f64> = match m {
+            3 => vec![120., 60., 12., 1.],
+            5 => vec![30240., 15120., 3360., 420., 30., 1.],
+            7 => vec![
+                17297280., 8648640., 1995840., 277200., 25200., 1512., 56., 1.,
+            ],
+            _ => vec![
+                17643225600.,
+                8821612800.,
+                2075673600.,
+                302702400.,
+                30270240.,
+                2162160.,
+                110880.,
+                3960.,
+                90.,
+                1.,
+            ],
+        };
+        let a2 = a * a;
+        let mut pw = id.clone();
+        let mut u = Mat::<f64>::zeros(n, n);
+        let mut v = Mat::<f64>::zeros(n, n);
+        for k in 0..=m / 2 {
+            v += c[2 * k] * &pw;
+            u += c[2 * k + 1] * &pw;
+            pw = &pw * &a2;
+        }
+        let u = a * &u;
+        solve((&v - &u).as_ref(), (&v + &u).as_ref())
+    };
+    for (m, th) in thetas {
+        if norm <= th {
+            return pade(&a, m);
+        }
+    }
+    let s = ((norm / 5.371920351148152).log2().ceil()).max(0.0) as i32;
+    let a = (0.5f64).powi(s) * &a;
+    let a2 = &a * &a;
+    let a4 = &a2 * &a2;
+    let a6 = &a4 * &a2;
+    let b = &B13;
+    let u_inner = b[13] * &a6 + b[11] * &a4 + b[9] * &a2;
+    let u = &a * (&a6 * &u_inner + b[7] * &a6 + b[5] * &a4 + b[3] * &a2 + b[1] * &id);
+    let v_inner = b[12] * &a6 + b[10] * &a4 + b[8] * &a2;
+    let v = &a6 * &v_inner + b[6] * &a6 + b[4] * &a4 + b[2] * &a2 + b[0] * &id;
+    let mut r = solve((&v - &u).as_ref(), (&v + &u).as_ref())?;
+    for _ in 0..s {
+        r = &r * &r;
+    }
+    Ok(r)
+}
+
+// ---------------------------------------------------------------------------
+// Polynomials (numpy convention: highest power first)
+// ---------------------------------------------------------------------------
+
+/// Remove leading zeros of a polynomial; the zero polynomial becomes `[0.0]`.
+pub fn poly_trim(p: &[f64]) -> Vec<f64> {
+    match p.iter().position(|&x| x != 0.0) {
+        Some(i) => p[i..].to_vec(),
+        None => vec![0.0],
+    }
+}
+
+/// Purpose: Roots of a polynomial with `numpy.roots` semantics.
+/// Rationale: Companion-matrix eigenvalues, stripping leading zeros and turning trailing zeros into zero roots as numpy does.
+/// Reference: Req: SRS-LTI-001, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: numpy/lib/polynomial.py, roots
+pub fn roots(p: &[f64]) -> Result<Vec<c64>> {
+    let nz: Vec<usize> = p
+        .iter()
+        .enumerate()
+        .filter(|(_, x)| **x != 0.0)
+        .map(|(i, _)| i)
+        .collect();
+    if nz.is_empty() {
+        return Ok(vec![]);
+    }
+    let trailing = p.len() - nz[nz.len() - 1] - 1;
+    let p = &p[nz[0]..=nz[nz.len() - 1]];
+    let n = p.len();
+    let mut r = if n > 1 {
+        let comp = Mat::from_fn(n - 1, n - 1, |i, j| {
+            if i == 0 {
+                -p[j + 1] / p[0]
+            } else if i == j + 1 {
+                1.0
+            } else {
+                0.0
+            }
+        });
+        eigvals(comp.as_ref())?
+    } else {
+        vec![]
+    };
+    r.extend(std::iter::repeat_n(c64::new(0.0, 0.0), trailing));
+    Ok(r)
+}
+
+/// Polynomial with the given roots (`numpy.poly`), complex coefficients.
+pub fn poly_c(roots: &[c64]) -> Vec<c64> {
+    let mut p = vec![c64::new(1.0, 0.0)];
+    for &r in roots {
+        let mut q = vec![c64::new(0.0, 0.0); p.len() + 1];
+        for (i, &c) in p.iter().enumerate() {
+            q[i] += c;
+            q[i + 1] -= c * r;
+        }
+        p = q;
+    }
+    p
+}
+
+/// Polynomial with the given roots; imaginary parts dropped (numpy does this
+/// when roots come in conjugate pairs).
+pub fn poly(roots: &[c64]) -> Vec<f64> {
+    poly_c(roots).into_iter().map(|c| c.re).collect()
+}
+
+/// Characteristic polynomial of a square matrix (`numpy.poly(A)`).
+pub fn poly_matrix(a: MatRef<'_, f64>) -> Result<Vec<f64>> {
+    Ok(poly(&eigvals(a)?))
+}
+
+/// Evaluate a real polynomial at a complex point (Horner).
+pub fn polyval(p: &[f64], x: c64) -> c64 {
+    p.iter().fold(c64::new(0.0, 0.0), |acc, &c| acc * x + c)
+}
+
+/// Evaluate a real polynomial at a real point.
+pub fn polyval_re(p: &[f64], x: f64) -> f64 {
+    p.iter().fold(0.0, |acc, &c| acc * x + c)
+}
+
+/// Evaluate a complex polynomial at a complex point.
+pub fn polyval_c(p: &[c64], x: c64) -> c64 {
+    p.iter().fold(c64::new(0.0, 0.0), |acc, &c| acc * x + c)
+}
+
+/// Polynomial sum (`numpy.polyadd`), right-aligned.
+pub fn polyadd(a: &[f64], b: &[f64]) -> Vec<f64> {
+    let n = a.len().max(b.len());
+    let mut out = vec![0.0; n];
+    for (i, &x) in a.iter().enumerate() {
+        out[n - a.len() + i] += x;
+    }
+    for (i, &x) in b.iter().enumerate() {
+        out[n - b.len() + i] += x;
+    }
+    out
+}
+
+/// Polynomial difference (`numpy.polysub`).
+pub fn polysub(a: &[f64], b: &[f64]) -> Vec<f64> {
+    let nb: Vec<f64> = b.iter().map(|x| -x).collect();
+    polyadd(a, &nb)
+}
+
+/// Polynomial product (`numpy.polymul` / `convolve`).
+pub fn polymul(a: &[f64], b: &[f64]) -> Vec<f64> {
+    if a.is_empty() || b.is_empty() {
+        return vec![];
+    }
+    let mut out = vec![0.0; a.len() + b.len() - 1];
+    for (i, &x) in a.iter().enumerate() {
+        for (j, &y) in b.iter().enumerate() {
+            out[i + j] += x * y;
+        }
+    }
+    out
+}
+
+/// Polynomial derivative (`numpy.polyder`).
+pub fn polyder(p: &[f64]) -> Vec<f64> {
+    let n = p.len();
+    if n <= 1 {
+        return vec![0.0];
+    }
+    (0..n - 1).map(|i| p[i] * (n - 1 - i) as f64).collect()
+}
+
+/// Polynomial division (`numpy.polydiv`): returns (quotient, remainder).
+pub fn polydiv(u: &[f64], v: &[f64]) -> Result<(Vec<f64>, Vec<f64>)> {
+    let v = poly_trim(v);
+    if v == [0.0] {
+        return Err(Error::Value("polydiv: division by zero polynomial".into()));
+    }
+    let m = u.len() as isize - 1;
+    let n = v.len() as isize - 1;
+    let scale = 1.0 / v[0];
+    let mut q = vec![0.0; (m - n + 1).max(1) as usize];
+    let mut r = u.to_vec();
+    if m >= n {
+        for k in 0..=(m - n) as usize {
+            let d = scale * r[k];
+            q[k] = d;
+            for (j, &vj) in v.iter().enumerate() {
+                r[k + j] -= d * vj;
+            }
+        }
+    }
+    let r = poly_trim_tol(&r, 1e-14);
+    Ok((q, r))
+}
+
+fn poly_trim_tol(p: &[f64], tol: f64) -> Vec<f64> {
+    let scale = p.iter().fold(0.0f64, |m, x| m.max(x.abs())).max(1.0);
+    match p.iter().position(|&x| x.abs() > tol * scale) {
+        Some(i) => p[i..].to_vec(),
+        None => vec![0.0],
+    }
+}
+
+/// Sort complex values like `numpy.sort_complex` (by real, then imaginary part).
+pub fn sort_complex(v: &mut [c64]) {
+    v.sort_by(|a, b| {
+        a.re.partial_cmp(&b.re)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.im.partial_cmp(&b.im).unwrap_or(std::cmp::Ordering::Equal))
+    });
+}
+
+/// `numpy.logspace(start, stop, num)` (base 10).
+pub fn logspace(start: f64, stop: f64, num: usize) -> Vec<f64> {
+    linspace(start, stop, num)
+        .into_iter()
+        .map(|x| 10f64.powf(x))
+        .collect()
+}
+
+/// `numpy.linspace(start, stop, num)` (endpoint included).
+pub fn linspace(start: f64, stop: f64, num: usize) -> Vec<f64> {
+    match num {
+        0 => vec![],
+        1 => vec![start],
+        _ => {
+            let step = (stop - start) / (num - 1) as f64;
+            (0..num)
+                .map(|i| {
+                    if i == num - 1 {
+                        stop
+                    } else {
+                        start + step * i as f64
+                    }
+                })
+                .collect()
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// numpy-style array printing
+// ---------------------------------------------------------------------------
+
+fn np_format_values(vals: &[f64]) -> Vec<String> {
+    let finite: Vec<f64> = vals.iter().copied().filter(|x| x.is_finite()).collect();
+    let max_abs = finite.iter().fold(0.0f64, |m, x| m.max(x.abs()));
+    let min_abs = finite
+        .iter()
+        .filter(|x| **x != 0.0)
+        .fold(f64::INFINITY, |m, x| m.min(x.abs()));
+    let sci = max_abs >= 1e8
+        || (min_abs < 1e-4 && min_abs.is_finite())
+        || (min_abs.is_finite() && max_abs / min_abs > 1e3 && min_abs < 1e-4);
+    let special = |x: f64| {
+        if x.is_nan() {
+            "nan".to_string()
+        } else if x > 0.0 {
+            "inf".into()
+        } else {
+            "-inf".into()
+        }
+    };
+    if sci {
+        let mant_digits = finite
+            .iter()
+            .map(|x| {
+                let s = format!("{:.7e}", x);
+                let m = s
+                    .split('e')
+                    .next()
+                    .unwrap_or("")
+                    .trim_end_matches('0')
+                    .to_string();
+                m.split('.').nth(1).map_or(0, |f| f.len())
+            })
+            .max()
+            .unwrap_or(0);
+        vals.iter()
+            .map(|&x| {
+                if !x.is_finite() {
+                    return special(x);
+                }
+                let s = format!("{:.*e}", mant_digits, x);
+                let (m, e) = s.split_once('e').unwrap_or((&s, "0"));
+                let e: i32 = e.parse().unwrap_or(0);
+                let m = if m.contains('.') {
+                    m.to_string()
+                } else {
+                    format!("{m}.")
+                };
+                format!("{m}e{}{:02}", if e < 0 { '-' } else { '+' }, e.abs())
+            })
+            .collect()
+    } else {
+        let frac = |x: f64| {
+            let s = format!("{:.8}", x);
+            let t = s.trim_end_matches('0');
+            t.split('.').nth(1).map_or(0, |f| f.len())
+        };
+        let nfrac = finite.iter().map(|&x| frac(x)).max().unwrap_or(0);
+        vals.iter()
+            .map(|&x| {
+                if !x.is_finite() {
+                    return special(x);
+                }
+                let s = format!("{:.*}", nfrac, x);
+                let s = if s == "-0"
+                    || s.starts_with("-0.")
+                        && s.trim_start_matches("-0.").bytes().all(|c| c == b'0')
+                        && x == 0.0
+                {
+                    s.trim_start_matches('-').to_string()
+                } else {
+                    s
+                };
+                if nfrac == 0 { format!("{s}.") } else { s }
+            })
+            .collect()
+    }
+}
+
+fn np_rows(a: MatRef<'_, f64>, sep: &str, indent: &str) -> String {
+    let vals: Vec<f64> = (0..a.nrows())
+        .flat_map(|i| (0..a.ncols()).map(move |j| (i, j)))
+        .map(|(i, j)| a[(i, j)])
+        .collect();
+    let strs = np_format_values(&vals);
+    let w = strs.iter().map(|s| s.len()).max().unwrap_or(0);
+    let rows: Vec<String> = (0..a.nrows())
+        .map(|i| {
+            let cells: Vec<String> = (0..a.ncols())
+                .map(|j| format!("{:>w$}", strs[i * a.ncols() + j]))
+                .collect();
+            format!("[{}]", cells.join(sep))
+        })
+        .collect();
+    format!("[{}]", rows.join(&format!("{}\n{indent} ", sep.trim_end())))
+}
+
+/// numpy `str(array)` of a 2-D float array (approximation of numpy's
+/// default print options: 8 significant fractional digits, aligned).
+pub fn np_array_str(a: MatRef<'_, f64>) -> String {
+    if a.nrows() == 0 || a.ncols() == 0 {
+        return "[]".into();
+    }
+    np_rows(a, " ", "")
+}
+
+/// numpy `repr(array)` of a 2-D float array, e.g. `array([[1., 2.]])`.
+pub fn np_array_repr(a: MatRef<'_, f64>) -> String {
+    if a.nrows() == 0 || a.ncols() == 0 {
+        return format!(
+            "array([], shape=({}, {}), dtype=float64)",
+            a.nrows(),
+            a.ncols()
+        );
+    }
+    format!("array({})", np_rows(a, ", ", "      "))
+}

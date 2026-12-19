@@ -1,0 +1,27 @@
+[package]
+name = "control-rs"
+version = "0.1.0"
+edition = "2024"
+description = "A 1:1 Rust port of python-control"
+license = "BSD-3-Clause"
+
+[lib]
+name = "control_rs"
+path = "src/lib.rs"
+
+[features]
+default = []
+plot = ["dep:plotters"]
+
+[dependencies]
+faer = { version = "0.24.4", default-features = false, features = ["std"] }
+rlicot = { path = "../RLICOT" }
+num-complex = "0.4.6"
+rand = "0.9"
+rand_distr = "0.5"
+serde_json = "1"
+plotters = { version = "0.3.7", optional = true }
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+criterion = "0.5"
