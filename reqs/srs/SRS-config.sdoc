@@ -1,0 +1,96 @@
+[DOCUMENT]
+TITLE: SRS config: port of python-control control/config.py
+
+[REQUIREMENT]
+UID: SRS-CONFIG-001
+TITLE: defaults
+STATEMENT: >>>
+control_rs::config SHALL provide defaults, a 1:1 port of python-control alias ``defaults`` from control/config.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/config.py, defaults
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-CONFIG-002
+TITLE: set_defaults
+STATEMENT: >>>
+control_rs::config SHALL provide set_defaults, a 1:1 port of python-control function ``set_defaults(module, **keywords)`` from control/config.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Set default values of parameters for a module.
+<<<
+COMMENT: >>>
+Ported from: control/config.py, set_defaults
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-CONFIG-003
+TITLE: reset_defaults
+STATEMENT: >>>
+control_rs::config SHALL provide reset_defaults, a 1:1 port of python-control function ``reset_defaults()`` from control/config.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Reset configuration values to their default (initial) values.
+<<<
+COMMENT: >>>
+Ported from: control/config.py, reset_defaults
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-CONFIG-004
+TITLE: use_matlab_defaults
+STATEMENT: >>>
+control_rs::config SHALL provide use_matlab_defaults, a 1:1 port of python-control function ``use_matlab_defaults()`` from control/config.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Use MATLAB compatible configuration settings.
+<<<
+COMMENT: >>>
+Ported from: control/config.py, use_matlab_defaults
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-CONFIG-005
+TITLE: use_fbs_defaults
+STATEMENT: >>>
+control_rs::config SHALL provide use_fbs_defaults, a 1:1 port of python-control function ``use_fbs_defaults()`` from control/config.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Use Feedback Systems (FBS) compatible settings.
+<<<
+COMMENT: >>>
+Ported from: control/config.py, use_fbs_defaults
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-CONFIG-006
+TITLE: use_legacy_defaults
+STATEMENT: >>>
+control_rs::config SHALL provide use_legacy_defaults, a 1:1 port of python-control function ``use_legacy_defaults(version)`` from control/config.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Sets the defaults to whatever they were in a given release.
+<<<
+COMMENT: >>>
+Ported from: control/config.py, use_legacy_defaults
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
