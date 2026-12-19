@@ -93,3 +93,7 @@ pub use statefbk::{
 };
 pub use stochsys::{correlation, create_estimator_iosystem, dlqe, lqe, white_noise};
 pub use sysnorm::{norm, system_norm};
+pub use nlsys::{
+    InputOutputResponse, InterconnectedSystem, NonlinearIOSystem, OperatingPoint, connection_table,
+    find_eqpt, find_operating_point, input_output_response, interconnect, linearize, nlsys,
+};
