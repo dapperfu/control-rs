@@ -1,0 +1,48 @@
+[DOCUMENT]
+TITLE: SRS frdata: port of python-control control/frdata.py
+
+[REQUIREMENT]
+UID: SRS-FRDATA-001
+TITLE: FrequencyResponseData
+STATEMENT: >>>
+control_rs::frdata SHALL provide struct/trait FrequencyResponseData, a 1:1 port of python-control class ``FrequencyResponseData`` from control/frdata.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: FrequencyResponseData(frdata, omega[, smooth])
+<<<
+COMMENT: >>>
+Ported from: control/frdata.py, FrequencyResponseData
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-FRDATA-002
+TITLE: FRD
+STATEMENT: >>>
+control_rs::frdata SHALL provide FRD, a 1:1 port of python-control alias ``FRD`` from control/frdata.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+<<<
+COMMENT: >>>
+Ported from: control/frdata.py, FRD
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-FRDATA-003
+TITLE: frd
+STATEMENT: >>>
+control_rs::frdata SHALL provide frd, a 1:1 port of python-control function ``frd(*args, **kwargs)`` from control/frdata.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: frd(frdata, omega[, dt])
+<<<
+COMMENT: >>>
+Ported from: control/frdata.py, frd
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
