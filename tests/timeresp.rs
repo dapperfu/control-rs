@@ -305,6 +305,7 @@ fn test_step_info_invalid() {
 }
 
 #[test]
+#[allow(clippy::type_complexity)]
 fn test_lsim_double_integrator() {
     let s = ss(&[&[0.0, 1.0], &[0.0, 0.0]], &[&[0.0], &[1.0]], &[&[1.0, 0.0]], &[&[0.0]], 0.0);
     let t = linspace(0.0, 1.0, 10);
