@@ -1,0 +1,130 @@
+[DOCUMENT]
+TITLE: SRS bdalg: port of python-control control/bdalg.py
+
+[REQUIREMENT]
+UID: SRS-BDALG-001
+TITLE: series
+STATEMENT: >>>
+control_rs::bdalg SHALL provide series, a 1:1 port of python-control function ``series(*sys, **kwargs)`` from control/bdalg.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: series(sys1, sys2[, ..., sysn])
+<<<
+COMMENT: >>>
+Ported from: control/bdalg.py, series
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-BDALG-002
+TITLE: parallel
+STATEMENT: >>>
+control_rs::bdalg SHALL provide parallel, a 1:1 port of python-control function ``parallel(*sys, **kwargs)`` from control/bdalg.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: parallel(sys1, sys2[, ..., sysn])
+<<<
+COMMENT: >>>
+Ported from: control/bdalg.py, parallel
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-BDALG-003
+TITLE: negate
+STATEMENT: >>>
+control_rs::bdalg SHALL provide negate, a 1:1 port of python-control function ``negate(sys, **kwargs)`` from control/bdalg.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Return the negative of a system.
+<<<
+COMMENT: >>>
+Ported from: control/bdalg.py, negate
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-BDALG-004
+TITLE: feedback
+STATEMENT: >>>
+control_rs::bdalg SHALL provide feedback, a 1:1 port of python-control function ``feedback(sys1, sys2=1, sign=-1, **kwargs)`` from control/bdalg.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Feedback interconnection between two I/O systems.
+<<<
+COMMENT: >>>
+Ported from: control/bdalg.py, feedback
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-BDALG-005
+TITLE: append
+STATEMENT: >>>
+control_rs::bdalg SHALL provide append, a 1:1 port of python-control function ``append(*sys, **kwargs)`` from control/bdalg.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: append(sys1, sys2[, ..., sysn])
+<<<
+COMMENT: >>>
+Ported from: control/bdalg.py, append
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-BDALG-006
+TITLE: connect
+STATEMENT: >>>
+control_rs::bdalg SHALL provide connect, a 1:1 port of python-control function ``connect(sys, Q, inputv, outputv)`` from control/bdalg.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Index-based interconnection of an LTI system.
+<<<
+COMMENT: >>>
+Ported from: control/bdalg.py, connect
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-BDALG-007
+TITLE: combine_tf
+STATEMENT: >>>
+control_rs::bdalg SHALL provide combine_tf, a 1:1 port of python-control function ``combine_tf(tf_array, **kwargs)`` from control/bdalg.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Combine array of transfer functions into MIMO transfer function.
+<<<
+COMMENT: >>>
+Ported from: control/bdalg.py, combine_tf
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-BDALG-008
+TITLE: split_tf
+STATEMENT: >>>
+control_rs::bdalg SHALL provide split_tf, a 1:1 port of python-control function ``split_tf(transfer_function)`` from control/bdalg.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Split MIMO transfer function into SISO transfer functions.
+<<<
+COMMENT: >>>
+Ported from: control/bdalg.py, split_tf
+Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback Systems, 2nd ed., Princeton University Press, 2021
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
