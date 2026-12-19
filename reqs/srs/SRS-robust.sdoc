@@ -1,0 +1,70 @@
+[DOCUMENT]
+TITLE: SRS robust: port of python-control control/robust.py
+
+[REQUIREMENT]
+UID: SRS-ROBUST-001
+TITLE: h2syn
+STATEMENT: >>>
+control_rs::robust SHALL provide h2syn, a 1:1 port of python-control function ``h2syn(P, nmeas, ncon)`` from control/robust.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: H2 control synthesis for plant P.
+<<<
+COMMENT: >>>
+Ported from: control/robust.py, h2syn
+Reference (unverified, SSS-PROC-003): J. C. Doyle, Matrix Interpolation Theory and Optimal Control, PhD thesis, University of California, Berkeley, 1984
+Reference (unverified, SSS-PROC-003): Paper: J. C. Doyle, K. Glover, P. Khargonekar, B. Francis, State-space solutions to standard H2 and H-infinity control problems, IEEE TAC 34(8), 1989
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-ROBUST-002
+TITLE: hinfsyn
+STATEMENT: >>>
+control_rs::robust SHALL provide hinfsyn, a 1:1 port of python-control function ``hinfsyn(P, nmeas, ncon)`` from control/robust.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: H-infinity control synthesis for plant P.
+<<<
+COMMENT: >>>
+Ported from: control/robust.py, hinfsyn
+Reference (unverified, SSS-PROC-003): J. C. Doyle, Matrix Interpolation Theory and Optimal Control, PhD thesis, University of California, Berkeley, 1984
+Reference (unverified, SSS-PROC-003): Paper: J. C. Doyle, K. Glover, P. Khargonekar, B. Francis, State-space solutions to standard H2 and H-infinity control problems, IEEE TAC 34(8), 1989
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-ROBUST-003
+TITLE: augw
+STATEMENT: >>>
+control_rs::robust SHALL provide augw, a 1:1 port of python-control function ``augw(g, w1=None, w2=None, w3=None)`` from control/robust.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Augment plant for mixed sensitivity problem.
+<<<
+COMMENT: >>>
+Ported from: control/robust.py, augw
+Reference (unverified, SSS-PROC-003): J. C. Doyle, Matrix Interpolation Theory and Optimal Control, PhD thesis, University of California, Berkeley, 1984
+Reference (unverified, SSS-PROC-003): Paper: J. C. Doyle, K. Glover, P. Khargonekar, B. Francis, State-space solutions to standard H2 and H-infinity control problems, IEEE TAC 34(8), 1989
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-ROBUST-004
+TITLE: mixsyn
+STATEMENT: >>>
+control_rs::robust SHALL provide mixsyn, a 1:1 port of python-control function ``mixsyn(g, w1=None, w2=None, w3=None)`` from control/robust.py, with the same semantics, defaults and errors (SSS-PORT-002..004) and results agreeing per SSS-NUM-001.
+
+Python summary: Mixed-sensitivity H-infinity synthesis.
+<<<
+COMMENT: >>>
+Ported from: control/robust.py, mixsyn
+Reference (unverified, SSS-PROC-003): J. C. Doyle, Matrix Interpolation Theory and Optimal Control, PhD thesis, University of California, Berkeley, 1984
+Reference (unverified, SSS-PROC-003): Paper: J. C. Doyle, K. Glover, P. Khargonekar, B. Francis, State-space solutions to standard H2 and H-infinity control problems, IEEE TAC 34(8), 1989
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
