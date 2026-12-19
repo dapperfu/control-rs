@@ -7,7 +7,7 @@ use crate::ode::{SolveIvpOptions, solve_ivp};
 
 /// Purpose: Keyword arguments of [`input_output_response`].
 /// Rationale: Mirrors python's `params`, `ignore_errors`, `solve_ivp_kwargs` and `evaluation_times` (default: the input time points).
-/// Reference: Req: SRS-NLSYS-005, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-004, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/nlsys.py, input_output_response
 #[derive(Debug, Clone, Default)]
 pub struct IoResponseOptions {
@@ -23,7 +23,7 @@ pub struct IoResponseOptions {
 
 /// Purpose: Time response of a nonlinear simulation (the `TimeResponseData` fields python fills in `input_output_response`).
 /// Rationale: Rows are signals and columns are times (python's non-transposed, non-squeezed layout).
-/// Reference: Req: SRS-NLSYS-005, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-004, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/nlsys.py, input_output_response (TimeResponseData)
 #[derive(Debug, Clone, PartialEq)]
 pub struct InputOutputResponse {
@@ -54,7 +54,7 @@ pub struct InputOutputResponse {
 /// Purpose: Simulate an input/output system (`input_output_response`).
 /// Rationale: Continuous-time systems are integrated with the scipy-compatible `ode::solve_ivp` and the input is linearly interpolated between time points (python's `ufun`); discrete-time systems are iterated step by step.
 /// Assumptions: `inputs` has one row per system input, each of length `timepts.len()` or 1 (constant); a single row is broadcast to every input.
-/// Reference: Req: SRS-NLSYS-005, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Req: SRS-NLSYS-004, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/nlsys.py, input_output_response
 pub fn input_output_response(
     sys: &dyn NlDynamics,
