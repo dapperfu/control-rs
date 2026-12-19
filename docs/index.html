@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>control-rs</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:60rem;margin:2rem auto;padding:0 1rem;color:#1d2433}
+h1{margin-bottom:0} .sub{color:#5a6478;margin-top:.2rem}
+ul.docs{columns:2} table{border-collapse:collapse;margin:1rem 0}
+td,th{border:1px solid #d5d9e0;padding:.25rem .6rem;text-align:right} th{background:#f2f4f7}
+td:first-child,th:first-child{text-align:left} .none{color:#5a6478;font-style:italic}
+</style></head><body>
+<h1>control-rs</h1>
+<p class="sub">A 1:1 Rust port of python-control.</p>
+<h2>Requirements</h2>
+<p><a href="reqs/index.html">Full requirements tree (StrictDoc)</a></p>
+<h3>System requirements</h3><ul class="docs"><li><a href="reqs/reqs/sss/SSS-001-control-rs.sdoc.html">SSS-001-control-rs</a></li></ul>
+<h3>Software requirements (per module)</h3><ul class="docs"><li><a href="reqs/reqs/srs/SRS-bdalg.sdoc.html">SRS-bdalg</a></li><li><a href="reqs/reqs/srs/SRS-canonical.sdoc.html">SRS-canonical</a></li><li><a href="reqs/reqs/srs/SRS-config.sdoc.html">SRS-config</a></li><li><a href="reqs/reqs/srs/SRS-ctrlplot.sdoc.html">SRS-ctrlplot</a></li><li><a href="reqs/reqs/srs/SRS-ctrlutil.sdoc.html">SRS-ctrlutil</a></li><li><a href="reqs/reqs/srs/SRS-delay.sdoc.html">SRS-delay</a></li><li><a href="reqs/reqs/srs/SRS-descfcn.sdoc.html">SRS-descfcn</a></li><li><a href="reqs/reqs/srs/SRS-dtime.sdoc.html">SRS-dtime</a></li><li><a href="reqs/reqs/srs/SRS-exception.sdoc.html">SRS-exception</a></li><li><a href="reqs/reqs/srs/SRS-flatsys-basis.sdoc.html">SRS-flatsys-basis</a></li><li><a href="reqs/reqs/srs/SRS-flatsys-bezier.sdoc.html">SRS-flatsys-bezier</a></li><li><a href="reqs/reqs/srs/SRS-flatsys-bspline.sdoc.html">SRS-flatsys-bspline</a></li><li><a href="reqs/reqs/srs/SRS-flatsys-flatsys.sdoc.html">SRS-flatsys-flatsys</a></li><li><a href="reqs/reqs/srs/SRS-flatsys-linflat.sdoc.html">SRS-flatsys-linflat</a></li><li><a href="reqs/reqs/srs/SRS-flatsys-poly.sdoc.html">SRS-flatsys-poly</a></li><li><a href="reqs/reqs/srs/SRS-flatsys-systraj.sdoc.html">SRS-flatsys-systraj</a></li><li><a href="reqs/reqs/srs/SRS-frdata.sdoc.html">SRS-frdata</a></li><li><a href="reqs/reqs/srs/SRS-freqplot.sdoc.html">SRS-freqplot</a></li><li><a href="reqs/reqs/srs/SRS-grid.sdoc.html">SRS-grid</a></li><li><a href="reqs/reqs/srs/SRS-iosys.sdoc.html">SRS-iosys</a></li><li><a href="reqs/reqs/srs/SRS-lti.sdoc.html">SRS-lti</a></li><li><a href="reqs/reqs/srs/SRS-margins.sdoc.html">SRS-margins</a></li><li><a href="reqs/reqs/srs/SRS-mateqn.sdoc.html">SRS-mateqn</a></li><li><a href="reqs/reqs/srs/SRS-modelsimp.sdoc.html">SRS-modelsimp</a></li><li><a href="reqs/reqs/srs/SRS-nichols.sdoc.html">SRS-nichols</a></li><li><a href="reqs/reqs/srs/SRS-nlsys.sdoc.html">SRS-nlsys</a></li><li><a href="reqs/reqs/srs/SRS-optimal.sdoc.html">SRS-optimal</a></li><li><a href="reqs/reqs/srs/SRS-passivity.sdoc.html">SRS-passivity</a></li><li><a href="reqs/reqs/srs/SRS-phaseplot.sdoc.html">SRS-phaseplot</a></li><li><a href="reqs/reqs/srs/SRS-pzmap.sdoc.html">SRS-pzmap</a></li><li><a href="reqs/reqs/srs/SRS-rlocus.sdoc.html">SRS-rlocus</a></li><li><a href="reqs/reqs/srs/SRS-robust.sdoc.html">SRS-robust</a></li><li><a href="reqs/reqs/srs/SRS-sisotool.sdoc.html">SRS-sisotool</a></li><li><a href="reqs/reqs/srs/SRS-statefbk.sdoc.html">SRS-statefbk</a></li><li><a href="reqs/reqs/srs/SRS-statesp.sdoc.html">SRS-statesp</a></li><li><a href="reqs/reqs/srs/SRS-stochsys.sdoc.html">SRS-stochsys</a></li><li><a href="reqs/reqs/srs/SRS-sysnorm.sdoc.html">SRS-sysnorm</a></li><li><a href="reqs/reqs/srs/SRS-timeplot.sdoc.html">SRS-timeplot</a></li><li><a href="reqs/reqs/srs/SRS-timeresp.sdoc.html">SRS-timeresp</a></li><li><a href="reqs/reqs/srs/SRS-xferfcn.sdoc.html">SRS-xferfcn</a></li></ul>
+<h3>Test plans</h3><ul class="docs"><li><a href="reqs/reqs/tp/TP-001-benchmarks.sdoc.html">TP-001-benchmarks</a></li></ul>
+<h2>Benchmarks</h2>
+<p>python-control against control-rs for state dimension n = 2 to 1024 (TP-001).</p>
+<div id="bench"></div>
+<script>
+const data = null;
+const el = document.getElementById("bench");
+if (!data || !data.results || !data.results.length) {
+  el.innerHTML = '<p class="none">No benchmark results yet. Results appear here once the Rust implementation exists and the TP-001 harness has run.</p>';
+} else {
+  const byFn = {};
+  for (const r of data.results) (byFn[r.function] ||= []).push(r);
+  let out = "";
+  for (const [fn, rows] of Object.entries(byFn)) {
+    rows.sort((a, b) => a.n - b.n);
+    out += `<h3>${fn}</h3><table><tr><th>n</th><th>Python (s)</th><th>Rust (s)</th><th>Speedup</th><th>Status</th></tr>`;
+    for (const r of rows) {
+      const ok = r.status === "ok" && r.python_s && r.rust_s;
+      out += `<tr><td>${r.n}</td><td>${r.python_s ?? "-"}</td><td>${r.rust_s ?? "-"}</td>` +
+             `<td>${ok ? (r.python_s / r.rust_s).toFixed(1) + "x" : "-"}</td><td>${r.status}</td></tr>`;
+    }
+    out += "</table>";
+  }
+  el.innerHTML = out;
+}
+</script>
+</body></html>
