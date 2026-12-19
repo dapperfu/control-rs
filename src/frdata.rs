@@ -63,9 +63,34 @@ fn interp(x: &[f64], y: &[f64], t: f64) -> f64 {
         a[i][i + 1] = h[i];
         r[i][0] = 6.0 * ((y[i + 1] - y[i]) / h[i] - (y[i] - y[i - 1]) / h[i - 1]);
     }
-    let am = Mat::from_fn(n, n, |i, j| a[i][j]);
-    let rm = Mat::from_fn(n, 1, |i, _| r[i][0]);
-    let mm = crate::linalg::solve(am.as_ref(), rm.as_ref()).unwrap_or_else(|_| Mat::zeros(n, 1));
+    // The not-a-knot rows have one entry outside the tridiagonal band;
+    // eliminate it with the neighbouring row, then solve by the Thomas
+    // algorithm (O(n) instead of a dense solve per evaluation).
+    let f0 = a[0][2] / a[1][2];
+    for j in 0..3 {
+        a[0][j] -= f0 * a[1][j];
+    }
+    r[0][0] -= f0 * r[1][0];
+    let fl = a[n - 1][n - 3] / a[n - 2][n - 3];
+    for j in n - 3..n {
+        a[n - 1][j] -= fl * a[n - 2][j];
+    }
+    r[n - 1][0] -= fl * r[n - 2][0];
+    let (mut cp, mut dp) = (vec![0.0; n], vec![0.0; n]);
+    cp[0] = a[0][1] / a[0][0];
+    dp[0] = r[0][0] / a[0][0];
+    for i in 1..n {
+        let sub = a[i][i - 1];
+        let den = a[i][i] - sub * cp[i - 1];
+        cp[i] = if i + 1 < n { a[i][i + 1] / den } else { 0.0 };
+        dp[i] = (r[i][0] - sub * dp[i - 1]) / den;
+    }
+    let mut msol = vec![0.0; n];
+    msol[n - 1] = dp[n - 1];
+    for i in (0..n - 1).rev() {
+        msol[i] = dp[i] - cp[i] * msol[i + 1];
+    }
+    let mm = Mat::from_fn(n, 1, |i, _| if msol[i].is_finite() { msol[i] } else { 0.0 });
     let k = match x.iter().position(|&xi| xi > t) {
         Some(0) => 0,
         Some(k) => k - 1,
