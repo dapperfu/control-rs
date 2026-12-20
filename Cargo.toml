@@ -15,7 +15,7 @@ plot = ["dep:plotters"]
 
 [dependencies]
 faer = { version = "0.24.4", default-features = false, features = ["std"] }
-rlicot = { path = "../RLICOT" }
+rlicot = { git = "https://github.com/dapperfu/RLICOT" }
 num-complex = "0.4.6"
 rand = "0.9"
 rand_distr = "0.5"
