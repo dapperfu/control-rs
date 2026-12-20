@@ -171,7 +171,7 @@ impl TransferFunction {
 
     /// Purpose: Convert a state-space system to a transfer function (`_convert_to_transfer_function`).
     /// Rationale: Static systems give `D`; otherwise SLICOT TB04AD through `rlicot` with python's slycot arguments (`rowcol = 'R'`, `tol1 = tol2 = 0`): each output row is a polynomial vector over its monic least common denominator from a minimal realization.
-    /// Assumptions: Row `i` uses TB04AD's degree `index[i]`; python passes the coefficient arrays at their padded length, which multiplies a lower-degree row by `s^k / s^k`. The transfer functions are equal.
+    /// Assumptions: As python, every row's numerators and denominator keep the padded length `max(index) + 1` that slycot returns, with zeros past row `i`'s degree `index[i]`; a lower-degree row is therefore multiplied by `s^k / s^k`, exactly as python-control's coefficients.
     /// Reference: Req: SRS-XFERFCN-004, plans/20261219_124159_port-python-control-to-rust.md
     /// Reference: Plan TODO Phase 3, plans/20261219_234622_use-rlicot-sb10-and-tb04ad.md
     /// Reference: python-control/control/xferfcn.py, _convert_to_transfer_function
@@ -189,15 +189,17 @@ impl TransferFunction {
             let (mut a, mut b, mut c, mut d) =
                 (sys.a.clone(), sys.b.clone(), sys.c.clone(), sys.d.clone());
             let r = tb04ad(Tb04adRowcol::Rows, a.as_mut(), b.as_mut(), c.as_mut(), d.as_mut(), 0.0, 0.0)?;
+            let kd = r.index.iter().copied().max().unwrap_or(0) + 1;
+            let coef = |i: usize, k: usize, v: f64| if k <= r.index[i] { v } else { 0.0 };
             let num = (0..p)
                 .map(|i| {
                     (0..m)
-                        .map(|j| (0..=r.index[i]).map(|k| r.ucoeff[k][(i, j)]).collect())
+                        .map(|j| (0..kd).map(|k| coef(i, k, r.ucoeff[k][(i, j)])).collect())
                         .collect()
                 })
                 .collect();
             let den = (0..p)
-                .map(|i| vec![(0..=r.index[i]).map(|k| r.dcoeff[(i, k)]).collect(); m])
+                .map(|i| vec![(0..kd).map(|k| coef(i, k, r.dcoeff[(i, k)])).collect(); m])
                 .collect();
             (num, den)
         };
