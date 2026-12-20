@@ -1,15 +1,12 @@
 //! Robust control synthesis (`control/robust.py`): H2 and H-infinity
 //! output-feedback synthesis and mixed-sensitivity plant augmentation.
 
-mod synthesis;
-
 use crate::error::{Error, Result};
 use crate::iosys::InputOutputSystem;
 use crate::linalg::{Mat, MatRef, eye, singular_values};
 use crate::lti::System;
 use crate::statesp::StateSpace;
 use rlicot::s::sb10::{Sb10adJob, sb10ad, sb10hd};
-use synthesis::{GTOL, Normalized, denormalize, gamma_lower_bound, h2_central, hinf_central, normalize, rcond_of};
 
 /// Result of [`hinfsyn`]: controller, closed loop, achieved gamma and the
 /// reciprocal condition numbers `rcond` (python's 4-tuple).
