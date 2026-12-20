@@ -147,15 +147,60 @@ fn matvec(m: &Mat<f64>, v: &[f64]) -> Vec<f64> {
 }
 
 /// Purpose: `out = M v` into a caller-owned buffer, so the simulation loops allocate nothing per time step.
-/// Rationale: Column-major axpy order gives contiguous access to the faer column storage.
+/// Rationale: Column-major axpy over four columns at a time with fused multiply-add, vectorized by `pulp` for the instruction set found at runtime (AVX-512, AVX2+FMA, NEON or scalar). Branch-free: zero inputs are not skipped, so the inner loop has no data-dependent test.
+/// Constraints: Summation order and FMA rounding differ from the scalar oracle; agreement is to rounding (`oracle::matvec_matches_scalar_oracle`).
 /// Reference: Req: SRS-TIMERESP-008, plans/20261219_184813_simd-timeresp-and-hessenberg-eval.md
 fn matvec_into(m: &Mat<f64>, v: &[f64], out: &mut [f64]) {
-    out.fill(0.0);
-    for (j, &vj) in v.iter().enumerate().take(m.ncols()) {
-        if vj != 0.0 {
-            for (o, &a) in out.iter_mut().zip(m.col_as_slice(j)) {
-                *o += a * vj;
+    pulp::Arch::new().dispatch(MatVec { m, v, out });
+}
+
+struct MatVec<'a> {
+    m: &'a Mat<f64>,
+    v: &'a [f64],
+    out: &'a mut [f64],
+}
+
+impl pulp::WithSimd for MatVec<'_> {
+    type Output = ();
+
+    #[inline(always)]
+    fn with_simd<S: pulp::Simd>(self, simd: S) {
+        let MatVec { m, v, out } = self;
+        out.fill(0.0);
+        let ncols = v.len().min(m.ncols());
+        let mut j = 0;
+        while j + 4 <= ncols {
+            let (c0, c1, c2, c3) = (m.col_as_slice(j), m.col_as_slice(j + 1), m.col_as_slice(j + 2), m.col_as_slice(j + 3));
+            let (s0, s1, s2, s3) = (v[j], v[j + 1], v[j + 2], v[j + 3]);
+            let (w0, w1, w2, w3) = (simd.splat_f64s(s0), simd.splat_f64s(s1), simd.splat_f64s(s2), simd.splat_f64s(s3));
+            let (oh, ot) = S::as_mut_simd_f64s(out);
+            let (h0, t0) = S::as_simd_f64s(c0);
+            let (h1, t1) = S::as_simd_f64s(c1);
+            let (h2, t2) = S::as_simd_f64s(c2);
+            let (h3, t3) = S::as_simd_f64s(c3);
+            for (k, o) in oh.iter_mut().enumerate() {
+                let mut acc = simd.mul_add_f64s(h0[k], w0, *o);
+                acc = simd.mul_add_f64s(h1[k], w1, acc);
+                acc = simd.mul_add_f64s(h2[k], w2, acc);
+                *o = simd.mul_add_f64s(h3[k], w3, acc);
             }
+            for (k, o) in ot.iter_mut().enumerate() {
+                *o += t0[k] * s0 + t1[k] * s1 + t2[k] * s2 + t3[k] * s3;
+            }
+            j += 4;
+        }
+        while j < ncols {
+            let (c, s) = (m.col_as_slice(j), v[j]);
+            let w = simd.splat_f64s(s);
+            let (oh, ot) = S::as_mut_simd_f64s(out);
+            let (h, t) = S::as_simd_f64s(c);
+            for (o, &x) in oh.iter_mut().zip(h) {
+                *o = simd.mul_add_f64s(x, w, *o);
+            }
+            for (o, &x) in ot.iter_mut().zip(t) {
+                *o += x * s;
+            }
+            j += 1;
         }
     }
 }

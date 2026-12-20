@@ -35,7 +35,7 @@ Out of scope: `polyval`/`horner` across frequency points, hand SIMD in other mod
 - [x] Keep scalar `matvec` and `HessenbergEvaluator::eval` as `cfg(test)` oracles with cross-check tests
 - [x] Simulation: contiguous per-step state buffer, reused output buffers, transpose once at end
 - [x] Simulation: batch per-input traces of step/impulse into one faer GEMM per time step
-- [ ] Simulation: branch-free `pulp` matvec kernel for the single-trace paths (`forced_response`, `initial_response`)
+- [x] Simulation: branch-free `pulp` matvec kernel for the single-trace paths (`forced_response`, `initial_response`)
 - [ ] Hessenberg evaluator: split re/im storage and `pulp` FMA kernels for elimination and back substitution
 - [ ] Hessenberg evaluator: `rayon` parallel loop over frequency points in the callers
 - [ ] Small-n check: add scalar cutoff if any n <= 8 case regresses more than 5%
