@@ -8,6 +8,7 @@ use crate::iosys::InputOutputSystem;
 use crate::linalg::{Mat, eigvals, eye};
 use crate::lti::System;
 use crate::statesp::StateSpace;
+use rlicot::s::sb10::sb10hd;
 use synthesis::{GTOL, Normalized, denormalize, gamma_lower_bound, h2_central, hinf_central, normalize, rcond_of};
 
 /// Result of [`hinfsyn`]: controller, closed loop, achieved gamma and the
@@ -25,15 +26,15 @@ pub struct HinfsynResult {
 }
 
 /// Purpose: H2 optimal output-feedback controller synthesis (`h2syn`).
-/// Rationale: SLICOT SB10HD is not in `rlicot`; this is the same algorithm (Doyle-Glover-Khargonekar-Francis 1989): normalize D12/D21 (SB10PD), solve the control and filter Riccati equations, form the observer-based optimal controller and undo the scalings and D22 loop.
-/// Constraints: `D12` must have full column rank and `D21` full row rank; the stabilizing Riccati solutions must exist (else a `Value` error, python raises a slycot error).
+/// Rationale: SLICOT SB10HD through `rlicot`, with the same arguments as python's slycot call (`tol = 0`, the routine default).
+/// Constraints: `D12` must have full column rank and `D21` full row rank; the stabilizing Riccati solutions must exist (else a `Slycot` error, as python raises a slycot error).
 /// Reference: Req: SRS-ROBUST-001, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Plan TODO Phase 1, plans/20261219_234622_use-rlicot-sb10-and-tb04ad.md
 /// Reference: python-control/control/robust.py, h2syn
-/// Reference: J. C. Doyle, K. Glover, P. P. Khargonekar, B. A. Francis, State-space solutions to standard H2 and H-infinity control problems, IEEE TAC 34(8):831-847, 1989
+/// Reference: SLICOT SB10HD
 pub fn h2syn(p: &StateSpace, nmeas: usize, ncon: usize) -> Result<StateSpace> {
-    let nz = normalize(p, nmeas, ncon)?;
-    let k = h2_central(&nz)?;
-    denormalize(k, &nz, p).map(|k| k.with_dt(crate::iosys::Timebase::default_dt()))
+    let r = sb10hd(ncon, nmeas, p.a.as_ref(), p.b.as_ref(), p.c.as_ref(), p.d.as_ref(), 0.0)?;
+    StateSpace::new(r.ak, r.bk, r.ck, r.dk)
 }
 
 fn closed_loop(p: &StateSpace, k: &StateSpace, nmeas: usize, ncon: usize) -> Result<StateSpace> {
