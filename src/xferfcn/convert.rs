@@ -1,10 +1,11 @@
 //! Transfer-function conversions: common denominators, state space to
 //! transfer function, and sampling.
 
+use rlicot::t::tb04::{Tb04adRowcol, tb04ad};
 use super::{PolyMatrix, TransferFunction, tf2zpk, zpk2tf};
 use crate::error::{Error, Result};
 use crate::iosys::{InputOutputSystem, Timebase};
-use crate::linalg::{Mat, c64, poly, poly_matrix, roots};
+use crate::linalg::{Mat, c64, poly, roots};
 use crate::lti::Lti;
 use crate::statesp::{SampleMethod, StateSpace};
 
@@ -169,10 +170,12 @@ impl TransferFunction {
     }
 
     /// Purpose: Convert a state-space system to a transfer function (`_convert_to_transfer_function`).
-    /// Rationale: Static systems give `D`; otherwise scipy's `ss2tf` per input (`poly(A - B_j C_k) + (D_kj - 1) poly(A)`), python's no-slycot path that defines the reference values.
+    /// Rationale: Static systems give `D`; otherwise SLICOT TB04AD through `rlicot` with python's slycot arguments (`rowcol = 'R'`, `tol1 = tol2 = 0`): each output row is a polynomial vector over its monic least common denominator from a minimal realization.
+    /// Assumptions: Row `i` uses TB04AD's degree `index[i]`; python passes the coefficient arrays at their padded length, which multiplies a lower-degree row by `s^k / s^k`. The transfer functions are equal.
     /// Reference: Req: SRS-XFERFCN-004, plans/20261219_124159_port-python-control-to-rust.md
+    /// Reference: Plan TODO Phase 3, plans/20261219_234622_use-rlicot-sb10-and-tb04ad.md
     /// Reference: python-control/control/xferfcn.py, _convert_to_transfer_function
-    /// Reference: scipy/signal/_lti_conversion.py, ss2tf
+    /// Reference: SLICOT TB04AD
     pub fn from_ss(sys: &StateSpace) -> Result<TransferFunction> {
         let (p, m, n) = (sys.noutputs(), sys.ninputs(), sys.nstates());
         let (num, den): (PolyMatrix, PolyMatrix) = if n == 0 {
@@ -183,23 +186,19 @@ impl TransferFunction {
                 vec![vec![vec![1.0]; m]; p],
             )
         } else {
-            let den_poly = poly_matrix(sys.a.as_ref())?;
-            let mut num = vec![vec![Vec::new(); m]; p];
-            let mut den = vec![vec![Vec::new(); m]; p];
-            for j in 0..m {
-                for k in 0..p {
-                    let abc =
-                        Mat::from_fn(n, n, |r, c| sys.a[(r, c)] - sys.b[(r, j)] * sys.c[(k, c)]);
-                    let pk = poly_matrix(abc.as_ref())?;
-                    let dk = sys.d[(k, j)];
-                    num[k][j] = pk
-                        .iter()
-                        .zip(&den_poly)
-                        .map(|(a, b)| a + (dk - 1.0) * b)
-                        .collect();
-                    den[k][j] = den_poly.clone();
-                }
-            }
+            let (mut a, mut b, mut c, mut d) =
+                (sys.a.clone(), sys.b.clone(), sys.c.clone(), sys.d.clone());
+            let r = tb04ad(Tb04adRowcol::Rows, a.as_mut(), b.as_mut(), c.as_mut(), d.as_mut(), 0.0, 0.0)?;
+            let num = (0..p)
+                .map(|i| {
+                    (0..m)
+                        .map(|j| (0..=r.index[i]).map(|k| r.ucoeff[k][(i, j)]).collect())
+                        .collect()
+                })
+                .collect();
+            let den = (0..p)
+                .map(|i| vec![(0..=r.index[i]).map(|k| r.dcoeff[(i, k)]).collect(); m])
+                .collect();
             (num, den)
         };
         let mut t = TransferFunction::new_dt(num, den, sys.io.dt)?;
