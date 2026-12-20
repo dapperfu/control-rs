@@ -20,7 +20,7 @@ use crate::config;
 use crate::error::{Error, Result};
 use crate::iosys::{InputOutputSystem, IoOptions, IoSignals, SignalSpec, Timebase};
 use crate::linalg::{
-    CMat, Mat, MatRef, c64, csolve, eigvals, eigvals_generalized, np_array_repr, np_array_str,
+    CMat, Mat, MatRef, c64, eigvals, eigvals_generalized, np_array_repr, np_array_str,
     to_complex,
 };
 use crate::lti::Lti;
@@ -226,19 +226,18 @@ impl StateSpace {
         if n == 0 {
             return Ok(x.iter().map(|_| d.clone()).collect());
         }
-        let (bc, cc) = (to_complex(self.b.as_ref()), to_complex(self.c.as_ref()));
+        /* Hessenberg reduction once, O(n^2 m) per point */
+        let ev = crate::linalg_fast::HessenbergEvaluator::new(
+            self.a.as_ref(),
+            self.b.as_ref(),
+            self.c.as_ref(),
+            self.d.as_ref(),
+        );
         let mut zeros_cache: Option<Vec<c64>> = None;
         x.iter()
             .map(|&s| {
-                let sa = Mat::from_fn(n, n, |i, j| {
-                    if i == j {
-                        s - self.a[(i, j)]
-                    } else {
-                        c64::new(-self.a[(i, j)], 0.0)
-                    }
-                });
-                match csolve(sa.as_ref(), bc.as_ref()) {
-                    Ok(xr) => Ok(&cc * &xr + &d),
+                match ev.eval(s).ok_or(()) {
+                    Ok(g) => Ok(g),
                     Err(_) => {
                         if zeros_cache.is_none() {
                             zeros_cache = Some(self.zeros().unwrap_or_default());

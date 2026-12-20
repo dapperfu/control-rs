@@ -140,3 +140,20 @@ fn margins_n256() {
 }
 
 
+
+/// StateSpace evaluation (Hessenberg evaluator in `horner`) matches python's
+/// frequency_response of the n=64 MIMO system at 0.1, 1 and 10 rad/s.
+#[test]
+fn fresp_n64() {
+    let s = load(64);
+    let py = expected("fresp_n64");
+    for (k, w) in [0.1, 1.0, 10.0].into_iter().enumerate() {
+        let g = s.eval_at(c64::new(0.0, w)).unwrap();
+        for i in 0..s.c.nrows() {
+            for j in 0..s.b.ncols() {
+                let e = common::cnum(&py[i][j][k]);
+                assert!((g[(i, j)] - e).norm() <= 1e-8 * (1.0 + e.norm()), "G[{i},{j}]({w}) {} vs {e}", g[(i, j)]);
+            }
+        }
+    }
+}

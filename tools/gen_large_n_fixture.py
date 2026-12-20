@@ -12,4 +12,6 @@ for n in (64,256):
     z=load(n).zeros(); out[f'zeros_n{n}']=[[float(x.real),float(x.imag)] for x in z]
 for n in (64,128):
     out[f'margins_n{n}']=[float(x) for x in control.stability_margins(load(n)[0,0])]
+r=load(64).frequency_response([0.1,1.0,10.0]).complex
+out['fresp_n64']=[[[[float(x.real),float(x.imag)] for x in r[i,j]] for j in range(r.shape[1])] for i in range(r.shape[0])]
 json.dump(out,open('tests/fixtures/large_n.json','w'))
