@@ -92,63 +92,137 @@ impl HessenbergEvaluator {
     }
 
     /// `G(s)`, or `None` when `sI - A` is exactly singular.
+    /// Purpose: One frequency point of the Hessenberg evaluator, vectorized.
+    /// Rationale: Real and imaginary parts are kept in separate arrays so each complex multiply-add is two real FMAs per lane. The right-hand sides are stored one column per input, so back substitution is a contiguous complex dot product of a row of `M` with a solution column. The whole point runs inside one `pulp` dispatch.
+    /// Constraints: Same pivoting as the scalar oracle; FMA and reordered sums make agreement rounding-level (`oracle::eval_matches_scalar_oracle`).
+    /// Reference: Req: SRS-LTI-010, plans/20261219_184813_simd-timeresp-and-hessenberg-eval.md
     pub fn eval(&self, s: c64) -> Option<Mat<c64>> {
-        let (n, m) = (self.n, self.m);
-        // M = sI - H, row-major; only the Hessenberg band is touched.
-        let mut mm = vec![c64::new(0.0, 0.0); n * n];
+        pulp::Arch::new().dispatch(EvalOp { ev: self, s })
+    }
+}
+
+struct EvalOp<'a> {
+    ev: &'a HessenbergEvaluator,
+    s: c64,
+}
+
+/// `(sum ar*br - ai*bi, sum ar*bi + ai*br)` over equal-length slices.
+#[inline(always)]
+fn cdot<S: pulp::Simd>(simd: S, ar: &[f64], ai: &[f64], br: &[f64], bi: &[f64]) -> (f64, f64) {
+    let (arh, art) = S::as_simd_f64s(ar);
+    let (aih, ait) = S::as_simd_f64s(ai);
+    let (brh, brt) = S::as_simd_f64s(br);
+    let (bih, bit) = S::as_simd_f64s(bi);
+    let (mut rr, mut ii, mut ri, mut ir) = (simd.splat_f64s(0.0), simd.splat_f64s(0.0), simd.splat_f64s(0.0), simd.splat_f64s(0.0));
+    for k in 0..arh.len() {
+        rr = simd.mul_add_f64s(arh[k], brh[k], rr);
+        ii = simd.mul_add_f64s(aih[k], bih[k], ii);
+        ri = simd.mul_add_f64s(arh[k], bih[k], ri);
+        ir = simd.mul_add_f64s(aih[k], brh[k], ir);
+    }
+    let mut sr = simd.reduce_sum_f64s(rr) - simd.reduce_sum_f64s(ii);
+    let mut si = simd.reduce_sum_f64s(ri) + simd.reduce_sum_f64s(ir);
+    for k in 0..art.len() {
+        sr += art[k] * brt[k] - ait[k] * bit[k];
+        si += art[k] * bit[k] + ait[k] * brt[k];
+    }
+    (sr, si)
+}
+
+/// `y -= l * x` for complex scalar `l` and split-storage vectors.
+#[inline(always)]
+fn caxpy_neg<S: pulp::Simd>(simd: S, lr: f64, li: f64, xr: &[f64], xi: &[f64], yr: &mut [f64], yi: &mut [f64]) {
+    let (nlr, nli, pli) = (simd.splat_f64s(-lr), simd.splat_f64s(-li), simd.splat_f64s(li));
+    let (xrh, xrt) = S::as_simd_f64s(xr);
+    let (xih, xit) = S::as_simd_f64s(xi);
+    let (yrh, yrt) = S::as_mut_simd_f64s(yr);
+    let (yih, yit) = S::as_mut_simd_f64s(yi);
+    for k in 0..xrh.len() {
+        // yr -= lr*xr - li*xi ; yi -= lr*xi + li*xr
+        yrh[k] = simd.mul_add_f64s(pli, xih[k], simd.mul_add_f64s(nlr, xrh[k], yrh[k]));
+        yih[k] = simd.mul_add_f64s(nli, xrh[k], simd.mul_add_f64s(nlr, xih[k], yih[k]));
+    }
+    for k in 0..xrt.len() {
+        yrt[k] -= lr * xrt[k] - li * xit[k];
+        yit[k] -= lr * xit[k] + li * xrt[k];
+    }
+}
+
+impl pulp::WithSimd for EvalOp<'_> {
+    type Output = Option<Mat<c64>>;
+
+    #[inline(always)]
+    fn with_simd<S: pulp::Simd>(self, simd: S) -> Self::Output {
+        let EvalOp { ev, s } = self;
+        let (n, m) = (ev.n, ev.m);
+        // M = sI - H, row-major split storage; only the Hessenberg band is filled.
+        let mut mr = vec![0.0; n * n];
+        let mut mi = vec![0.0; n * n];
         for i in 0..n {
             for j in i.saturating_sub(1)..n {
-                mm[i * n + j] = c64::new(-self.h[i * n + j], 0.0);
+                mr[i * n + j] = -ev.h[i * n + j];
             }
-            mm[i * n + i] += s;
+            mr[i * n + i] += s.re;
+            mi[i * n + i] += s.im;
         }
-        let mut x: Vec<c64> = self.bq.iter().map(|&v| c64::new(v, 0.0)).collect();
+        // Right-hand sides Q^T B, one column of length n per input: x[c * n + i].
+        let mut xr: Vec<f64> = (0..m * n).map(|q| ev.bq[(q % n) * m + q / n]).collect();
+        let mut xi = vec![0.0; m * n];
+        let norm = |r: f64, i: f64| r.hypot(i);
         for k in 0..n.saturating_sub(1) {
-            if mm[(k + 1) * n + k].norm() > mm[k * n + k].norm() {
+            let (d, b) = (k * n + k, (k + 1) * n + k);
+            if norm(mr[b], mi[b]) > norm(mr[d], mi[d]) {
                 for j in k..n {
-                    mm.swap(k * n + j, (k + 1) * n + j);
+                    mr.swap(k * n + j, (k + 1) * n + j);
+                    mi.swap(k * n + j, (k + 1) * n + j);
                 }
-                for j in 0..m {
-                    x.swap(k * m + j, (k + 1) * m + j);
+                for c in 0..m {
+                    xr.swap(c * n + k, c * n + k + 1);
+                    xi.swap(c * n + k, c * n + k + 1);
                 }
             }
-            let piv = mm[k * n + k];
+            let piv = c64::new(mr[d], mi[d]);
             if piv == c64::new(0.0, 0.0) {
                 return None;
             }
-            let l = mm[(k + 1) * n + k] / piv;
+            let l = c64::new(mr[b], mi[b]) / piv;
             if l != c64::new(0.0, 0.0) {
-                let (top, bot) = mm.split_at_mut((k + 1) * n);
-                for j in k + 1..n {
-                    bot[j] -= l * top[k * n + j];
-                }
-                let (top, bot) = x.split_at_mut((k + 1) * m);
-                for j in 0..m {
-                    bot[j] -= l * top[k * m + j];
+                let (top_r, bot_r) = mr.split_at_mut((k + 1) * n);
+                let (top_i, bot_i) = mi.split_at_mut((k + 1) * n);
+                caxpy_neg(
+                    simd,
+                    l.re,
+                    l.im,
+                    &top_r[k * n + k + 1..(k + 1) * n],
+                    &top_i[k * n + k + 1..(k + 1) * n],
+                    &mut bot_r[k + 1..n],
+                    &mut bot_i[k + 1..n],
+                );
+                for c in 0..m {
+                    let (t, u) = (c * n + k, c * n + k + 1);
+                    let (tr, ti) = (xr[t], xi[t]);
+                    xr[u] -= l.re * tr - l.im * ti;
+                    xi[u] -= l.re * ti + l.im * tr;
                 }
             }
         }
         for i in (0..n).rev() {
-            let piv = mm[i * n + i];
+            let piv = c64::new(mr[i * n + i], mi[i * n + i]);
             if piv == c64::new(0.0, 0.0) {
                 return None;
             }
-            let (head, tail) = x.split_at_mut((i + 1) * m);
-            let xi = &mut head[i * m..];
-            for j in i + 1..n {
-                let a = mm[i * n + j];
-                let xj = &tail[(j - i - 1) * m..(j - i) * m];
-                for (v, w) in xi.iter_mut().zip(xj) {
-                    *v -= a * w;
-                }
-            }
             let r = c64::new(1.0, 0.0) / piv;
-            for v in xi.iter_mut() {
-                *v *= r;
+            let (rowr, rowi) = (&mr[i * n + i + 1..(i + 1) * n], &mi[i * n + i + 1..(i + 1) * n]);
+            for c in 0..m {
+                let col = c * n;
+                let (sr, si) = cdot(simd, rowr, rowi, &xr[col + i + 1..col + n], &xi[col + i + 1..col + n]);
+                let v = (c64::new(xr[col + i], xi[col + i]) - c64::new(sr, si)) * r;
+                xr[col + i] = v.re;
+                xi[col + i] = v.im;
             }
         }
-        let xm = Mat::from_fn(n, m, |i, j| x[i * m + j]);
-        Some(&self.cq * &xm + &self.d)
+        let xm = Mat::from_fn(n, m, |i, c| c64::new(xr[c * n + i], xi[c * n + i]));
+        Some(&ev.cq * &xm + &ev.d)
     }
 }
 
