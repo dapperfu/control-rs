@@ -311,23 +311,7 @@ fn forced_response_cached(
             } else {
                 let mut fc = cache.foh.borrow_mut();
                 if fc.as_ref().is_none_or(|f| f.0 != dt) {
-                let m = ns + 2 * ni;
-                let mut mm = Mat::<f64>::zeros(m, m);
-                for i in 0..ns {
-                    for j in 0..ns {
-                        mm[(i, j)] = a[(i, j)] * dt;
-                    }
-                    for j in 0..ni {
-                        mm[(i, ns + j)] = b[(i, j)] * dt;
-                    }
-                }
-                for j in 0..ni {
-                    mm[(ns + j, ns + ni + j)] = 1.0;
-                }
-                let em = expm(mm.as_ref())?;
-                let ad = Mat::from_fn(ns, ns, |i, j| em[(i, j)]);
-                let bd1 = Mat::from_fn(ns, ni, |i, j| em[(i, ns + ni + j)]);
-                let bd0 = Mat::from_fn(ns, ni, |i, j| em[(i, ns + j)] - bd1[(i, j)]);
+                let (ad, bd0, bd1) = foh_matrices(a, b, dt)?;
                 *fc = Some((dt, ad, bd0, bd1));
                 }
                 let (_, ad, bd0, bd1) = fc.as_ref().expect("cached");
@@ -514,6 +498,122 @@ fn check_index(i: Option<usize>, n: usize, what: &str) -> Result<()> {
     Ok(())
 }
 
+/// Purpose: First-order-hold discretization `(Ad, Bd0, Bd1)` of `(A, B)` over one step `dt`, from one block matrix exponential.
+/// Reference: Req: SRS-TIMERESP-001, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: G. F. Franklin, J. D. Powell, M. Workman, Digital Control of Dynamic Systems, 3rd ed., Sec. 6.3.2
+fn foh_matrices(a: &Mat<f64>, b: &Mat<f64>, dt: f64) -> Result<(Mat<f64>, Mat<f64>, Mat<f64>)> {
+    let (ns, ni) = (a.nrows(), b.ncols());
+    let m = ns + 2 * ni;
+    let mut mm = Mat::<f64>::zeros(m, m);
+    for i in 0..ns {
+        for j in 0..ns {
+            mm[(i, j)] = a[(i, j)] * dt;
+        }
+        for j in 0..ni {
+            mm[(i, ns + j)] = b[(i, j)] * dt;
+        }
+    }
+    for j in 0..ni {
+        mm[(ns + j, ns + ni + j)] = 1.0;
+    }
+    let em = expm(mm.as_ref())?;
+    let ad = Mat::from_fn(ns, ns, |i, j| em[(i, j)]);
+    let bd1 = Mat::from_fn(ns, ni, |i, j| em[(i, ns + ni + j)]);
+    let bd0 = Mat::from_fn(ns, ni, |i, j| em[(i, ns + j)] - bd1[(i, j)]);
+    Ok((ad, bd0, bd1))
+}
+
+/// Purpose: Continuous-time step or impulse traces for all selected inputs at once, one `ns x traces` matrix product per time step.
+/// Rationale: Every trace shares the discretized `A`, so stacking the trace states as columns turns `traces` matrix-vector products into one GEMM. Returns `None` when the time vector is not equally spaced, so the caller's per-trace path raises python's error.
+/// Constraints: Same discretization as `forced_response` (FOH for a step input, the exact exponential for an impulse absorbed in `x0`); results agree to rounding, not bit-exactly.
+/// Reference: Req: SRS-TIMERESP-008, plans/20261219_184813_simd-timeresp-and-hessenberg-eval.md
+#[allow(clippy::type_complexity)]
+fn batched_ctime_traces(
+    ss: &StateSpace,
+    t: &[f64],
+    kind: &str,
+    traces: &[usize],
+    initial_state: &ArrayArg,
+    cache: &DiscCache,
+) -> Result<Option<(Vec<f64>, Vec<f64>)>> {
+    use faer::linalg::matmul::matmul;
+    use faer::{Accum, Par};
+    let (a, b, c, d) = (&ss.a, &ss.b, &ss.c, &ss.d);
+    let (ns, no, tn, nt) = (a.nrows(), c.nrows(), traces.len(), t.len());
+    if nt < 2 {
+        return Ok(None);
+    }
+    let dt = (t[nt - 1] - t[0]) / (nt - 1) as f64;
+    let diffs: Vec<f64> = t.windows(2).map(|w| w[1] - w[0]).collect();
+    if !allclose_scalar(&diffs, dt) {
+        return Ok(None);
+    }
+    let step = kind == "step";
+    let mut xp = Mat::<f64>::zeros(ns, tn);
+    if step {
+        let x0 = check_convert(initial_state, &[vec![Some(ns)], vec![Some(ns), Some(1)]], "Parameter `X0`: ")?;
+        let x0: Vec<f64> = if x0.len() == 1 { x0[0].clone() } else { x0.iter().map(|r| r[0]).collect() };
+        for col in 0..tn {
+            xp.col_as_slice_mut(col).copy_from_slice(&x0);
+        }
+    } else {
+        for (col, &i) in traces.iter().enumerate() {
+            for r in 0..ns {
+                xp[(r, col)] = b[(r, i)];
+            }
+        }
+    }
+    // Discretize once (shared with the per-trace path through the cache).
+    let (ad, g0, g1);
+    if step {
+        let mut fc = cache.foh.borrow_mut();
+        if fc.as_ref().is_none_or(|f| f.0 != dt) {
+            let (ad, bd0, bd1) = foh_matrices(a, b, dt)?;
+            *fc = Some((dt, ad, bd0, bd1));
+        }
+        let (_, fad, bd0, bd1) = fc.as_ref().expect("cached");
+        ad = fad.clone();
+        g0 = Mat::from_fn(ns, tn, |r, col| bd0[(r, traces[col])]);
+        g1 = Mat::from_fn(ns, tn, |r, col| bd1[(r, traces[col])]);
+    } else {
+        let mut zc = cache.zoh.borrow_mut();
+        if zc.as_ref().is_none_or(|z| z.0 != dt) {
+            *zc = Some((dt, expm((a * faer::Scale(dt)).as_ref())?));
+        }
+        ad = zc.as_ref().expect("cached").1.clone();
+        g0 = Mat::zeros(ns, tn);
+        g1 = Mat::zeros(ns, tn);
+    }
+    let dcols = Mat::from_fn(no, tn, |o, col| if step { d[(o, traces[col])] } else { 0.0 });
+    // Outputs, time-major: xs[(k * tn + col) * ns + r], ys[(k * tn + col) * no + o].
+    let mut xs = vec![0.0; nt * tn * ns];
+    let mut ys = vec![0.0; nt * tn * no];
+    let mut xc = Mat::<f64>::zeros(ns, tn);
+    let mut y = Mat::<f64>::zeros(no, tn);
+    for k in 0..nt {
+        if k > 0 {
+            matmul(xc.as_mut(), Accum::Replace, ad.as_ref(), xp.as_ref(), 1.0, Par::Seq);
+            for col in 0..tn {
+                let (x, a2, a3) = (xc.col_as_slice_mut(col), g0.col_as_slice(col), g1.col_as_slice(col));
+                for r in 0..ns {
+                    x[r] = x[r] + a2[r] + a3[r];
+                }
+            }
+            std::mem::swap(&mut xp, &mut xc);
+        }
+        matmul(y.as_mut(), Accum::Replace, c.as_ref(), xp.as_ref(), 1.0, Par::Seq);
+        for col in 0..tn {
+            let base = k * tn + col;
+            xs[base * ns..(base + 1) * ns].copy_from_slice(xp.col_as_slice(col));
+            let (yo, dc) = (&mut ys[base * no..(base + 1) * no], dcols.col_as_slice(col));
+            for (o, v) in yo.iter_mut().enumerate() {
+                *v = y[(o, col)] + dc[o];
+            }
+        }
+    }
+    Ok(Some((xs, ys)))
+}
+
 /// Shared multi-trace driver for step and impulse responses.
 fn multi_trace_response(
     sys: &System,
@@ -537,6 +637,31 @@ fn multi_trace_response(
     let ssys = System::Ss(ss.clone());
     let ctime = !matches!(ss.dt(), Timebase::Discrete(_) | Timebase::DiscreteUnspecified);
     let cache = DiscCache::default();
+    let traces: Vec<usize> = (0..ni).filter(|&i| opts.input_indices.is_none_or(|k| k == i)).collect();
+    let batched = if ctime && !traces.is_empty() {
+        batched_ctime_traces(&ss, &t, kind, &traces, &opts.initial_state, &cache)?
+    } else {
+        None
+    };
+    if let Some((xs, ys)) = &batched {
+        let tn = traces.len();
+        for col in 0..tn {
+            for k in 0..nt {
+                let base = k * tn + col;
+                for s in 0..ns {
+                    xout[s][col][k] = xs[base * ns + s];
+                }
+                match opts.output_indices {
+                    None => {
+                        for o in 0..no {
+                            yout[o][col][k] = ys[base * no + o];
+                        }
+                    }
+                    Some(o) => yout[0][col][k] = ys[base * no + o],
+                }
+            }
+        }
+    }
     for i in 0..ni {
         if opts.input_indices.is_some_and(|k| k != i) {
             continue;
@@ -559,6 +684,14 @@ fn multi_trace_response(
             }
             ArrayArg::Scalar(0.0)
         };
+        let inp = if opts.input_indices.is_none() { i } else { 0 };
+        if batched.is_some() {
+            let us = if opts.input_indices.is_none() { u.clone() } else { vec![u[i].clone()] };
+            for (k, row) in us.into_iter().enumerate() {
+                uout[k][inp] = row;
+            }
+            continue;
+        }
         let r = forced_response_cached(
             &ssys,
             Some(&t),
@@ -572,7 +705,6 @@ fn multi_trace_response(
             &cache,
         )?;
         tout = r.t.clone();
-        let inp = if opts.input_indices.is_none() { i } else { 0 };
         let y = select_rows(&r.y.to_vec2()?, opts.output_indices)?;
         for (o, row) in y.into_iter().enumerate() {
             yout[o][inp] = row;
@@ -768,4 +900,47 @@ mod oracle {
             }
         }
     }
+
+    /// Batched step/impulse traces against one `forced_response` per input (the per-trace path), MIMO with a nonzero initial state.
+    #[test]
+    fn batched_traces_match_per_trace_forced_response() {
+        use super::*;
+        let (ns, ni, no) = (6, 3, 2);
+        let a = Mat::from_fn(ns, ns, |i, j| val(i * 13 + j * 5 + 1) - if i == j { 3.0 } else { 0.0 });
+        let b = Mat::from_fn(ns, ni, |i, j| val(i * 3 + j + 501));
+        let c = Mat::from_fn(no, ns, |i, j| val(i + j * 11 + 901));
+        let d = Mat::from_fn(no, ni, |i, j| val(i + j + 1301));
+        let ss = StateSpace::new(a, b.clone(), c, d).unwrap();
+        let sys = System::Ss(ss);
+        let t: Vec<f64> = (0..200).map(|k| k as f64 * 0.05).collect();
+        let x0: Vec<f64> = (0..ns).map(|k| val(k + 77)).collect();
+        for kind in ["step", "impulse"] {
+            let opts = StepResponseOptions { initial_state: ArrayArg::Vec1(x0.clone()), ..Default::default() };
+            let r = multi_trace_response(&sys, t.clone(), &opts, kind).unwrap();
+            let y = r.y.reshape3(no, ni).unwrap();
+            for i in 0..ni {
+                let mut u = vec![vec![0.0; t.len()]; ni];
+                let init = if kind == "step" {
+                    u[i] = vec![1.0; t.len()];
+                    ArrayArg::Vec1(x0.clone())
+                } else {
+                    ArrayArg::Vec1((0..ns).map(|k| b[(k, i)]).collect())
+                };
+                let f = forced_response(
+                    &sys,
+                    Some(&t),
+                    &ForcedResponseOptions { inputs: ArrayArg::Vec2(u), initial_state: init, ..Default::default() },
+                )
+                .unwrap();
+                let fy = f.y.to_vec2().unwrap();
+                for o in 0..no {
+                    for k in 0..t.len() {
+                        let (g, w) = (y[o][i][k], fy[o][k]);
+                        assert!((g - w).abs() <= 1e-12 * w.abs().max(1.0), "{kind} y[{o}][{i}][{k}]: {g} vs {w}");
+                    }
+                }
+            }
+        }
+    }
+
 }
