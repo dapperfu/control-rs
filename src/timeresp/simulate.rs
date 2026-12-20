@@ -139,9 +139,18 @@ fn sys_ss(sys: &System) -> Result<StateSpace> {
     }
 }
 
+#[cfg(test)]
 fn matvec(m: &Mat<f64>, v: &[f64]) -> Vec<f64> {
-    // Column-major axpy order: contiguous access to the faer column storage.
     let mut out = vec![0.0; m.nrows()];
+    matvec_into(m, v, &mut out);
+    out
+}
+
+/// Purpose: `out = M v` into a caller-owned buffer, so the simulation loops allocate nothing per time step.
+/// Rationale: Column-major axpy order gives contiguous access to the faer column storage.
+/// Reference: Req: SRS-TIMERESP-008, plans/20261219_184813_simd-timeresp-and-hessenberg-eval.md
+fn matvec_into(m: &Mat<f64>, v: &[f64], out: &mut [f64]) {
+    out.fill(0.0);
     for (j, &vj) in v.iter().enumerate().take(m.ncols()) {
         if vj != 0.0 {
             for (o, &a) in out.iter_mut().zip(m.col_as_slice(j)) {
@@ -149,7 +158,19 @@ fn matvec(m: &Mat<f64>, v: &[f64]) -> Vec<f64> {
             }
         }
     }
-    out
+}
+
+/// Purpose: Time-major samples (`v[k * rows + i]`) to one row per signal, the layout `TimeResponseData` takes.
+/// Rationale: The simulation keeps each time step contiguous and transposes once at the end instead of gathering and scattering every step.
+/// Reference: Req: SRS-TIMERESP-008, plans/20261219_184813_simd-timeresp-and-hessenberg-eval.md
+fn time_major_to_rows(v: &[f64], rows: usize, n: usize) -> Vec<Vec<f64>> {
+    (0..rows).map(|i| (0..n).map(|k| v[k * rows + i]).collect()).collect()
+}
+
+/// Purpose: One row per signal to time-major samples (`out[k * rows + i]`).
+/// Reference: Req: SRS-TIMERESP-008, plans/20261219_184813_simd-timeresp-and-hessenberg-eval.md
+fn rows_to_time_major(r: &[Vec<f64>], n: usize) -> Vec<f64> {
+    (0..n).flat_map(|k| r.iter().map(move |row| row[k])).collect()
 }
 
 /// Purpose: Reuse the matrix-exponential discretization across the per-input traces of one step/impulse response.
@@ -267,16 +288,15 @@ fn forced_response_cached(
     };
     let u = check_convert(&u_arg, &legal, "Parameter `U`: ")?;
 
-    let mut xout = vec![vec![0.0; n_steps]; ns];
-    for i in 0..ns {
-        xout[i][0] = x0[i];
-    }
-    let mut yout = vec![vec![0.0; n_steps]; no];
-    let ucol = |k: usize| -> Vec<f64> { (0..ni).map(|i| u[i][k]).collect() };
+    // Time-major working storage: step k of the state is xt[k * ns..(k + 1) * ns].
+    let ut = rows_to_time_major(&u, n_steps);
     let mut tout = t.clone();
     let mut u_store = u.clone();
+    let (xout, yout);
 
     if !isdt {
+        let mut xt = vec![0.0; n_steps * ns];
+        xt[..ns].copy_from_slice(&x0);
         if n_steps > 1 {
             if u_all_zero {
                 let mut zc = cache.zoh.borrow_mut();
@@ -285,11 +305,8 @@ fn forced_response_cached(
                 }
                 let ead = &zc.as_ref().expect("cached").1;
                 for k in 1..n_steps {
-                    let xp: Vec<f64> = (0..ns).map(|i| xout[i][k - 1]).collect();
-                    let xn = matvec(ead, &xp);
-                    for i in 0..ns {
-                        xout[i][k] = xn[i];
-                    }
+                    let (prev, cur) = xt.split_at_mut(k * ns);
+                    matvec_into(ead, &prev[(k - 1) * ns..], &mut cur[..ns]);
                 }
             } else {
                 let mut fc = cache.foh.borrow_mut();
@@ -314,25 +331,33 @@ fn forced_response_cached(
                 *fc = Some((dt, ad, bd0, bd1));
                 }
                 let (_, ad, bd0, bd1) = fc.as_ref().expect("cached");
+                let (mut a2, mut a3) = (vec![0.0; ns], vec![0.0; ns]);
                 for k in 1..n_steps {
-                    let xp: Vec<f64> = (0..ns).map(|i| xout[i][k - 1]).collect();
-                    let a1 = matvec(ad, &xp);
-                    let a2 = matvec(bd0, &ucol(k - 1));
-                    let a3 = matvec(bd1, &ucol(k));
+                    let (prev, cur) = xt.split_at_mut(k * ns);
+                    let cur = &mut cur[..ns];
+                    matvec_into(ad, &prev[(k - 1) * ns..], cur);
+                    matvec_into(bd0, &ut[(k - 1) * ni..k * ni], &mut a2);
+                    matvec_into(bd1, &ut[k * ni..(k + 1) * ni], &mut a3);
                     for i in 0..ns {
-                        xout[i][k] = a1[i] + a2[i] + a3[i];
+                        cur[i] = cur[i] + a2[i] + a3[i];
                     }
                 }
             }
         }
+        let mut yt = vec![0.0; n_steps * no];
+        let mut yd = vec![0.0; no];
         for k in 0..n_steps {
-            let xk: Vec<f64> = (0..ns).map(|i| xout[i][k]).collect();
-            let y = matvec(c, &xk);
-            let yd = if u_all_zero { vec![0.0; no] } else { matvec(d, &ucol(k)) };
+            let y = &mut yt[k * no..(k + 1) * no];
+            matvec_into(c, &xt[k * ns..(k + 1) * ns], y);
+            if !u_all_zero {
+                matvec_into(d, &ut[k * ni..(k + 1) * ni], &mut yd);
+            }
             for i in 0..no {
-                yout[i][k] = y[i] + yd[i];
+                y[i] += yd[i];
             }
         }
+        xout = time_major_to_rows(&xt, ns, n_steps);
+        yout = time_major_to_rows(&yt, no, n_steps);
     } else {
         let mut spt: Vec<f64> = t.iter().map(|v| v - t[0]).collect();
         let sys_dt = match ss.dt() {
@@ -358,27 +383,32 @@ fn forced_response_cached(
         let out_samples = if sys_dt > 0.0 { (stoptime / sys_dt).floor() as usize + 1 } else { n_steps };
         let ts = crate::linalg::linspace(0.0, stoptime, out_samples);
         let u_dt = interp_rows(&spt, &u, &ts);
-        let mut xs = vec![vec![0.0; out_samples]; ns];
-        let mut ys = vec![vec![0.0; out_samples]; no];
-        for i in 0..ns {
-            xs[i][0] = x0[i];
-        }
+        let ud = rows_to_time_major(&u_dt, out_samples);
+        let mut xt = vec![0.0; out_samples * ns];
+        let mut yt = vec![0.0; out_samples * no];
+        xt[..ns].copy_from_slice(&x0);
+        let (mut yd, mut bu) = (vec![0.0; no], vec![0.0; ns]);
         for k in 0..out_samples {
-            let xk: Vec<f64> = (0..ns).map(|i| xs[i][k]).collect();
-            let uk: Vec<f64> = (0..ni).map(|i| u_dt[i][k]).collect();
-            let y = matvec(c, &xk);
-            let yd = matvec(d, &uk);
+            let uk = &ud[k * ni..(k + 1) * ni];
+            let (head, tail) = xt.split_at_mut((k + 1) * ns);
+            let xk = &head[k * ns..];
+            let y = &mut yt[k * no..(k + 1) * no];
+            matvec_into(c, xk, y);
+            matvec_into(d, uk, &mut yd);
             for i in 0..no {
-                ys[i][k] = y[i] + yd[i];
+                y[i] += yd[i];
             }
             if k + 1 < out_samples {
-                let ax = matvec(a, &xk);
-                let bu = matvec(b, &uk);
+                let xn = &mut tail[..ns];
+                matvec_into(a, xk, xn);
+                matvec_into(b, uk, &mut bu);
                 for i in 0..ns {
-                    xs[i][k + 1] = ax[i] + bu[i];
+                    xn[i] += bu[i];
                 }
             }
         }
+        let xs = time_major_to_rows(&xt, ns, out_samples);
+        let ys = time_major_to_rows(&yt, no, out_samples);
         if !opts.interpolate {
             let inc = ((dt / sys_dt).round() as usize).max(1);
             let pick = |v: &Vec<f64>| -> Vec<f64> { v.iter().step_by(inc).copied().take(n_steps).collect() };
