@@ -695,3 +695,47 @@ pub fn initial_response_list(systems: &[System], timepts: Option<&[f64]>, opts: 
     };
     Ok(TimeResponseList(systems.iter().map(|s| initial_response(s, Some(&t), opts)).collect::<Result<_>>()?))
 }
+
+/// Purpose: Test-only scalar reference for the simulation state update, kept to cross-check the vectorized `matvec`.
+/// Rationale: A verbatim copy of the scalar column-major axpy loop before vectorization; the SIMD kernel may reorder or fuse operations, so agreement is checked to a relative tolerance, not bit-exactly.
+/// Reference: Req: SRS-TIMERESP-008, plans/20261219_184813_simd-timeresp-and-hessenberg-eval.md
+#[cfg(test)]
+mod oracle {
+    use faer::Mat;
+
+    pub fn matvec_scalar(m: &Mat<f64>, v: &[f64]) -> Vec<f64> {
+        let mut out = vec![0.0; m.nrows()];
+        for (j, &vj) in v.iter().enumerate().take(m.ncols()) {
+            if vj != 0.0 {
+                for (o, &a) in out.iter_mut().zip(m.col_as_slice(j)) {
+                    *o += a * vj;
+                }
+            }
+        }
+        out
+    }
+
+    /// Deterministic values in [-1, 1) with exact zeros every 7th entry, to exercise the sparse-input path.
+    fn val(k: usize) -> f64 {
+        if k % 7 == 3 {
+            0.0
+        } else {
+            ((k.wrapping_mul(2654435761) % 1000) as f64) / 500.0 - 1.0
+        }
+    }
+
+    #[test]
+    fn matvec_matches_scalar_oracle() {
+        for &(r, c) in &[(1, 1), (3, 5), (8, 8), (17, 13), (64, 64), (130, 70)] {
+            let m = Mat::from_fn(r, c, |i, j| val(i * 31 + j * 7 + 1));
+            let v: Vec<f64> = (0..c).map(|j| val(j + 101)).collect();
+            let got = super::matvec(&m, &v);
+            let want = matvec_scalar(&m, &v);
+            assert_eq!(got.len(), want.len());
+            let scale = want.iter().fold(1.0f64, |s, x| s.max(x.abs()));
+            for (g, w) in got.iter().zip(&want) {
+                assert!((g - w).abs() <= 1e-12 * scale, "{r}x{c}: {g} vs {w}");
+            }
+        }
+    }
+}
