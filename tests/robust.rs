@@ -102,7 +102,12 @@ fn mixsyn_siso() {
     assert_eq!(k.b, r.k.b);
     assert_eq!(k.c, r.k.c);
     assert_eq!(k.d, r.k.d);
-    assert!(rcond.iter().all(|x| *x > 0.0 && *x <= 1.0));
+    /*
+     * Purpose: Check SB10AD's RCOND against python-control with slycot 0.7.1.
+     * Rationale: python gives [1, 1, 6.6e-10, 0]; rcond(Y) is exactly 0 at the scanned gamma_opt and rcond(X) is a near-zero condition estimate whose digits are rounding noise.
+     */
+    assert_eq!(&rcond[..2], &[1.0, 1.0]);
+    assert!(rcond[2] < 1e-8 && rcond[3] == 0.0, "rcond {rcond:?}");
     // closed loop is stable and meets the bound
     assert!(cl.poles().unwrap().iter().all(|p| p.re < 0.0));
     let n = hinf(&cl);

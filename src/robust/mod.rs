@@ -5,10 +5,10 @@ mod synthesis;
 
 use crate::error::{Error, Result};
 use crate::iosys::InputOutputSystem;
-use crate::linalg::{Mat, eigvals, eye};
+use crate::linalg::{Mat, MatRef, eye, singular_values};
 use crate::lti::System;
 use crate::statesp::StateSpace;
-use rlicot::s::sb10::sb10hd;
+use rlicot::s::sb10::{Sb10adJob, sb10ad, sb10hd};
 use synthesis::{GTOL, Normalized, denormalize, gamma_lower_bound, h2_central, hinf_central, normalize, rcond_of};
 
 /// Result of [`hinfsyn`]: controller, closed loop, achieved gamma and the
@@ -21,7 +21,7 @@ pub struct HinfsynResult {
     pub cl: StateSpace,
     /// Achieved H-infinity level.
     pub gamma: f64,
-    /// `[rcond(TU), rcond(TY), rcond(I + X), rcond(I + Y)]` (see [`hinfsyn`]).
+    /// SB10AD's RCOND: control and measurement transformations, X- and Y-Riccati equations.
     pub rcond: [f64; 4],
 }
 
@@ -37,83 +37,56 @@ pub fn h2syn(p: &StateSpace, nmeas: usize, ncon: usize) -> Result<StateSpace> {
     StateSpace::new(r.ak, r.bk, r.ck, r.dk)
 }
 
-fn closed_loop(p: &StateSpace, k: &StateSpace, nmeas: usize, ncon: usize) -> Result<StateSpace> {
-    p.lft(k, Some(ncon), Some(nmeas))
-}
-
-fn is_stable(s: &StateSpace) -> Result<bool> {
-    Ok(eigvals(s.a.as_ref())?.iter().all(|e| e.re < 0.0))
-}
-
-fn try_gamma(
-    nz: &Normalized,
-    p: &StateSpace,
-    nmeas: usize,
-    ncon: usize,
-    gamma: f64,
-) -> Result<Option<(StateSpace, StateSpace, Mat<f64>, Mat<f64>)>> {
-    match hinf_central(nz, gamma)? {
-        Some((k, x, y)) => {
-            let k = denormalize(k, nz, p)?;
-            let cl = closed_loop(p, &k, nmeas, ncon)?;
-            if is_stable(&cl)? {
-                Ok(Some((k, cl, x, y)))
-            } else {
-                Ok(None)
-            }
-        }
-        None => Ok(None),
+/// Purpose: Reject plants whose D12 lacks full column rank or D21 full row rank.
+/// Rationale: SB10PD tests `sigma_min / sigma_max <= tol`, which is `NaN` (and passes) for a zero block; SB10AD then finds no stabilizing gamma and its scan from `gamma = 1e100` never terminates (python with slycot hangs the same way).
+/// Reference: Plan TODO Phase 2, plans/20261219_234622_use-rlicot-sb10-and-tb04ad.md
+/// Reference: SLICOT SB10PD
+fn check_feedthrough_rank(p: &StateSpace, nmeas: usize, ncon: usize) -> Result<()> {
+    let (np, m) = (p.d.nrows(), p.d.ncols());
+    if ncon > m || nmeas > np {
+        return Err(Error::Value("hinfsyn: ncon or nmeas exceeds the plant dimensions".into()));
     }
+    let (np1, m1) = (np - nmeas, m - ncon);
+    let full_rank = |blk: MatRef<'_, f64>| -> Result<bool> {
+        let s = singular_values(blk)?;
+        let k = blk.nrows().min(blk.ncols());
+        Ok(k == 0 || (s[0] > 0.0 && s[k - 1] > f64::EPSILON.sqrt() * s[0]))
+    };
+    if !full_rank(p.d.submatrix(0, m1, np1, ncon))? {
+        return Err(Error::Value("hinfsyn: D12 does not have full column rank".into()));
+    }
+    if !full_rank(p.d.submatrix(np1, 0, nmeas, m1))? {
+        return Err(Error::Value("hinfsyn: D21 does not have full row rank".into()));
+    }
+    Ok(())
 }
 
 /// Purpose: H-infinity optimal output-feedback controller synthesis (`hinfsyn`).
-/// Rationale: SLICOT SB10AD is not in `rlicot`; gamma is minimized by bisection (relative accuracy 1e-6) on the Glover-Doyle existence conditions (stabilizing X, Y >= 0, rho(XY) < gamma^2, feedthrough bound) and the central controller of the general (D11 != 0) formulas is returned with the closed loop `lft(P, K)`.
-/// Assumptions: `rcond[2..4]` are the reciprocal 2-norm condition numbers of `I + X` and `I + Y` (SB10AD reports Riccati condition estimates there); `rcond[0..2]` are those of the D12/D21 scalings as in SB10AD.
+/// Rationale: SLICOT SB10AD through `rlicot` with python's slycot arguments: initial `gamma = 1e100`, `job = 3` (bisection then scan), `gtol = actol = 0` (routine defaults). The closed loop is SB10AD's `[AC BC; CC DC]`.
+/// Constraints: SB10AD errors (rank conditions, Riccati failure, no stabilizing controller) are returned as `Slycot` errors, as python raises a slycot error.
 /// Reference: Req: SRS-ROBUST-002, plans/20261219_124159_port-python-control-to-rust.md
+/// Reference: Plan TODO Phase 2, plans/20261219_234622_use-rlicot-sb10-and-tb04ad.md
 /// Reference: python-control/control/robust.py, hinfsyn
-/// Reference: K. Glover, J. C. Doyle, State-space formulae for all stabilizing controllers that satisfy an H-infinity norm bound, Systems & Control Letters 11:167-172, 1988
-/// Reference: K. Zhou, J. C. Doyle, K. Glover, Robust and Optimal Control, Prentice Hall, 1996, ch. 17
+/// Reference: SLICOT SB10AD
 pub fn hinfsyn(p: &StateSpace, nmeas: usize, ncon: usize) -> Result<HinfsynResult> {
-    let nz = normalize(p, nmeas, ncon)?;
-    let lb0 = gamma_lower_bound(&nz)?;
-    let mut lb = lb0;
-    let mut ub = f64::max(1.0, 2.0 * lb);
-    let mut best = loop {
-        if let Some(sol) = try_gamma(&nz, p, nmeas, ncon, ub)? {
-            break sol;
-        }
-        lb = ub;
-        ub *= 2.0;
-        if ub > 1e100 {
-            return Err(Error::Value(
-                "hinfsyn: no stabilizing controller found (gamma > 1e100)".into(),
-            ));
-        }
-    };
-    while ub - lb > GTOL * ub && ub > 1e-10 {
-        let g = 0.5 * (lb + ub);
-        match try_gamma(&nz, p, nmeas, ncon, g)? {
-            Some(sol) => {
-                best = sol;
-                ub = g;
-            }
-            None => lb = g,
-        }
-    }
-    let (k, cl, x, y) = best;
-    let n = x.nrows();
-    let rcond = [
-        nz.rcond_tu,
-        nz.rcond_ty,
-        rcond_of(&(eye(n) + &x))?,
-        rcond_of(&(eye(n) + &y))?,
-    ];
-    let dt = crate::iosys::Timebase::default_dt();
+    check_feedthrough_rank(p, nmeas, ncon)?;
+    let r = sb10ad(
+        Sb10adJob::Combined,
+        ncon,
+        nmeas,
+        1e100,
+        p.a.as_ref(),
+        p.b.as_ref(),
+        p.c.as_ref(),
+        p.d.as_ref(),
+        0.0,
+        0.0,
+    )?;
     Ok(HinfsynResult {
-        k: k.with_dt(dt),
-        cl: cl.with_dt(dt),
-        gamma: ub,
-        rcond,
+        k: StateSpace::new(r.ak, r.bk, r.ck, r.dk)?,
+        cl: StateSpace::new(r.ac, r.bc, r.cc, r.dc)?,
+        gamma: r.gamma,
+        rcond: r.rcond,
     })
 }
 
