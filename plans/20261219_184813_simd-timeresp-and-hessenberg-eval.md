@@ -38,7 +38,7 @@ Out of scope: `polyval`/`horner` across frequency points, hand SIMD in other mod
 - [x] Simulation: branch-free `pulp` matvec kernel for the single-trace paths (`forced_response`, `initial_response`)
 - [x] Hessenberg evaluator: split re/im storage and `pulp` FMA kernels for elimination and back substitution
 - [x] Hessenberg evaluator: `rayon` parallel loop over frequency points in the callers
-- [ ] Small-n check: add scalar cutoff if any n <= 8 case regresses more than 5%
+- [x] Small-n check: add scalar cutoff if any n <= 8 case regresses more than 5% (none needed, see Small-n check)
 - [ ] Run full test suite; all existing tolerances pass unchanged
 - [ ] Rerun TP-001; fill results table here and update `docs/bench`
 
@@ -70,3 +70,21 @@ Baseline run 2026-12-19 21:39 to 2026-12-20 01:31 on commit 3a2c27f, NOT idle: l
 | forced_response | 256 | 0.1586 s (py 0.09079 s) | | |
 | forced_response | 512 | 1.047 s (py 0.3683 s) | | |
 | forced_response | 1024 | 8.901 s (py 3.657 s) | | |
+
+## Small-n check
+
+Baseline commit 3a2c27f against 6c18aa4, the two TP-001 binaries run alternately on 2026-12-20 with `RAYON_NUM_THREADS=1`, load average 3 to 6. Median of 3 runs per build (8 for `frequency_response` n=2), each run itself a criterion median.
+
+| Case | n | Baseline | After | Ratio |
+|---|---|---|---|---|
+| forced_response | 2 | 0.313 ms | 0.103 ms | 0.33 |
+| forced_response | 4 | 0.327 ms | 0.117 ms | 0.36 |
+| forced_response | 8 | 0.426 ms | 0.165 ms | 0.39 |
+| step_response | 2 | 0.324 ms | 0.203 ms | 0.63 |
+| step_response | 4 | 0.345 ms | 0.247 ms | 0.72 |
+| step_response | 8 | 0.533 ms | 0.305 ms | 0.57 |
+| frequency_response | 2 | 0.638 ms | 0.651 ms | 1.02 |
+| frequency_response | 4 | 1.20 ms | 0.80 ms | 0.67 |
+| frequency_response | 8 | 2.69 ms | 1.25 ms | 0.47 |
+
+All within the 5% limit of SRS-TIMERESP-009 and SRS-LTI-011, so no scalar cutoff was added. `frequency_response` n=2 is the one close case: its After runs were bimodal (most near 0.63 ms, three of eight near 0.86 ms), which looks like machine noise but is not proven to be.
