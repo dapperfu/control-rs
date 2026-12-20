@@ -553,7 +553,7 @@ fn cle0(x: c64) -> bool {
 
 fn argsort(v: &[f64]) -> Vec<usize> {
     let mut idx: Vec<usize> = (0..v.len()).collect();
-    idx.sort_by(|&a, &b| v[a].partial_cmp(&v[b]).unwrap_or(std::cmp::Ordering::Equal));
+    idx.sort_by(|&a, &b| v[a].total_cmp(&v[b]));
     idx
 }
 
@@ -610,6 +610,167 @@ fn to_loop(sysdata: MarginData) -> Result<Loop> {
     Ok(sys)
 }
 
+/// Accurate evaluator of a continuous-time SISO loop `G(iw)` used to verify
+/// the polynomial-method crossings and by the frequency sweep. A state-space
+/// loop is reduced once to Hessenberg form `A = Q H Q'` and evaluated as
+/// `c Q (iw - H)^-1 Q' b + d` (O(n^2) per frequency; faer 0.24's eigenvectors
+/// are inaccurate, so no modal form); otherwise the transfer function.
+enum LoopEval {
+    Hess { h: Mat<f64>, qb: Vec<f64>, cq: Vec<f64>, d: f64, poles: Vec<c64> },
+    Tf(TransferFunction),
+}
+
+impl LoopEval {
+    fn new(ss: Option<&StateSpace>, tf: &TransferFunction) -> Result<Self> {
+        if let Some(s) = ss.filter(|s| s.nstates() > 1) {
+            let n = s.nstates();
+            let mut h = s.a.clone();
+            let tau = rlicot::la::dgehrd::dgehrd(0, n, h.as_mut());
+            let mut q = h.clone();
+            let tau: Vec<f64> = (0..tau.nrows()).map(|i| tau[i]).collect();
+            rlicot::la::dorghr::dorghr(1, n, q.as_mut(), &tau);
+            for j in 0..n {
+                for i in j + 2..n {
+                    h[(i, j)] = 0.0;
+                }
+            }
+            return Ok(LoopEval::Hess {
+                qb: (0..n).map(|j| (0..n).map(|i| q[(i, j)] * s.b[(i, 0)]).sum()).collect(),
+                cq: (0..n).map(|j| (0..n).map(|i| s.c[(0, i)] * q[(i, j)]).sum()).collect(),
+                d: s.d[(0, 0)],
+                poles: crate::linalg::eigvals(s.a.as_ref())?,
+                h,
+            });
+        }
+        Ok(LoopEval::Tf(tf.clone()))
+    }
+
+    fn at(&self, w: f64) -> c64 {
+        match self {
+            LoopEval::Hess { h, qb, cq, d, .. } => hess_solve_dot(h, qb, cq, w) + d,
+            LoopEval::Tf(t) => tf_eval(t, c64::new(0.0, w)),
+        }
+    }
+
+    /// Characteristic frequencies (pole magnitudes) bounding the sweep.
+    fn scales(&self) -> Vec<f64> {
+        let v: Vec<c64> = match self {
+            LoopEval::Hess { poles, .. } => poles.clone(),
+            LoopEval::Tf(t) => {
+                let mut r = roots(&t.den[0][0]).unwrap_or_default();
+                r.extend(roots(&t.num[0][0]).unwrap_or_default());
+                r
+            }
+        };
+        v.iter().map(|x| x.norm()).filter(|x| x.is_finite() && *x > 0.0).collect()
+    }
+}
+
+/// `cq (iw I - H)^-1 qb` for upper Hessenberg `H`: Gaussian elimination
+/// with partial pivoting between adjacent rows, O(n^2).
+fn hess_solve_dot(h: &Mat<f64>, qb: &[f64], cq: &[f64], w: f64) -> c64 {
+    let n = qb.len();
+    let mut m: Vec<Vec<c64>> = (0..n)
+        .map(|i| {
+            (0..n)
+                .map(|j| {
+                    let v = if j + 1 >= i { -h[(i, j)] } else { 0.0 };
+                    c64::new(v, if i == j { w } else { 0.0 })
+                })
+                .collect()
+        })
+        .collect();
+    let mut x: Vec<c64> = qb.iter().map(|&v| c64::new(v, 0.0)).collect();
+    for k in 0..n.saturating_sub(1) {
+        if m[k + 1][k].norm() > m[k][k].norm() {
+            m.swap(k, k + 1);
+            x.swap(k, k + 1);
+        }
+        if m[k][k] == c64::new(0.0, 0.0) {
+            continue;
+        }
+        let f = m[k + 1][k] / m[k][k];
+        if f != c64::new(0.0, 0.0) {
+            for j in k..n {
+                let t = m[k][j];
+                m[k + 1][j] -= f * t;
+            }
+            let t = x[k];
+            x[k + 1] -= f * t;
+        }
+    }
+    for k in (0..n).rev() {
+        let mut acc = x[k];
+        for j in k + 1..n {
+            acc -= m[k][j] * x[j];
+        }
+        x[k] = acc / m[k][k];
+    }
+    cq.iter().zip(&x).map(|(c, v)| v * c).sum()
+}
+
+/// Crossings found by the polynomial method are accepted only if the
+/// accurate evaluator confirms them: `G(iw)` real for phase crossovers,
+/// `|G(iw)| = 1` for gain crossovers and a local minimum of `|1 + G(iw)|`
+/// for the stability-margin frequencies.
+fn crossings_verified(ev: &LoopEval, w_180: &[f64], wc: &[f64], wstab: &[f64]) -> bool {
+    const TOL: f64 = 1e-6;
+    let finite = |g: c64| g.re.is_finite() && g.im.is_finite();
+    let real_ok = w_180.iter().all(|&w| {
+        let g = ev.at(w);
+        finite(g) && g.im.abs() <= TOL * g.norm().max(1e-300)
+    });
+    let mag_ok = wc.iter().all(|&w| {
+        let g = ev.at(w);
+        finite(g) && (g.norm() - 1.0).abs() <= TOL
+    });
+    let h = |w: f64| (ev.at(w) + 1.0).norm();
+    let min_ok = wstab.iter().all(|&w| {
+        let (h0, dw) = (h(w), 1e-4 * w.max(1e-12));
+        h0.is_finite() && h(w + dw) >= h0 * (1.0 - 1e-9) && h(w - dw) >= h0 * (1.0 - 1e-9)
+    });
+    real_ok && mag_ok && min_ok
+}
+
+/// Frequency sweep for continuous-time loops whose margin polynomials are
+/// too ill-conditioned for the root finder (high order): crossings are
+/// bracketed on a dense logarithmic grid spanning the pole magnitudes and
+/// refined with Brent's method on the accurate evaluator.
+fn sweep_crossings(ev: &LoopEval, epsw: f64) -> Result<(Vec<f64>, Vec<f64>, Vec<f64>)> {
+    let sc = ev.scales();
+    let lo = sc.iter().copied().fold(f64::INFINITY, f64::min);
+    let hi = sc.iter().copied().fold(0.0f64, f64::max);
+    let (lo, hi) = if lo.is_finite() && hi > 0.0 { (lo / 100.0, hi * 100.0) } else { (1e-3, 1e3) };
+    let (a, b) = (lo.log10(), hi.log10());
+    let npts = ((b - a) * 300.0).ceil() as usize + 1;
+    let w = crate::linalg::logspace(a, b, npts.max(2));
+    let g: Vec<c64> = w.iter().map(|&x| ev.at(x)).collect();
+    if g.iter().any(|x| !(x.re.is_finite() && x.im.is_finite())) {
+        return Err(Error::LinAlg("Array must not contain infs or NaNs".into()));
+    }
+    let mut w_180 = Vec::new();
+    if epsw <= 0.0 && cle0(ev.at(0.0)) {
+        w_180.push(0.0);
+    }
+    let (mut wc, mut wstab) = (Vec::new(), Vec::new());
+    let hm: Vec<f64> = g.iter().map(|x| (x + 1.0).norm()).collect();
+    for i in 0..w.len() - 1 {
+        if (g[i].im > 0.0) != (g[i + 1].im > 0.0) && (g[i].re < 0.0 || g[i + 1].re < 0.0) {
+            w_180.push(brentq(|x| ev.at(x).im, w[i], w[i + 1])?);
+        }
+        if (g[i].norm() > 1.0) != (g[i + 1].norm() > 1.0) {
+            wc.push(brentq(|x| ev.at(x).norm() - 1.0, w[i], w[i + 1])?);
+        }
+        if i > 0 && hm[i] < hm[i - 1] && hm[i] <= hm[i + 1] {
+            wstab.push(minimize_bounded(|x| (ev.at(x) + 1.0).norm(), w[i - 1], w[i + 1]));
+        }
+    }
+    w_180.retain(|&x| x >= epsw);
+    wc.retain(|&x| x > epsw);
+    wstab.retain(|&x| x > epsw);
+    Ok((w_180, wc, wstab))
+}
+
 fn tf_to_frd(sys: &TransferFunction, smooth: bool) -> Result<FrequencyResponseData> {
     let mut w = default_frequency_range(&[sys], false, None, None)?;
     if let Some(dt) = sys.io.dt.sampling_time().filter(|_| !sys.isctime(false)) {
@@ -619,7 +780,7 @@ fn tf_to_frd(sys: &TransferFunction, smooth: bool) -> Result<FrequencyResponseDa
 }
 
 /// Purpose: All stability margins and crossover frequencies (`stability_margins(..., returnall=True)`).
-/// Rationale: Polynomial method on `G(iw)` / `G(z)` as python; FRD data uses Brent root finding and Brent minimisation in place of scipy `brentq` / `minimize_scalar`.
+/// Rationale: Polynomial method on `G(iw)` / `G(z)` as python; FRD data uses Brent root finding and Brent minimisation in place of scipy `brentq` / `minimize_scalar`. For continuous-time loops with `method = Best`, crossings the polynomial method returns are checked against an accurate evaluation of `G(iw)` (modal form for state-space input); if one fails or the polynomials overflow (high order), a dense frequency sweep with Brent refinement replaces them.
 /// Assumptions: For discrete systems the stability-margin frequency is a single minimiser of `|1+G|` (as python).
 /// Reference: Req: SRS-MARGINS-001, plans/20261219_124159_port-python-control-to-rust.md
 /// Reference: python-control/control/margins.py, stability_margins
@@ -629,7 +790,12 @@ pub fn stability_margins_all(
     opts: &StabilityMarginsOptions,
 ) -> Result<AllMargins> {
     let epsw = opts.epsw;
-    let mut sys = to_loop(sysdata.into())?;
+    let data = sysdata.into();
+    let ss_loop = match &data {
+        MarginData::Sys(System::Ss(s)) if s.isctime(false) && s.issiso() => Some(s.clone()),
+        _ => None,
+    };
+    let mut sys = to_loop(data)?;
     if let Loop::Tf(t) = &sys {
         let ct = t.isctime(false);
         match opts.method {
@@ -644,13 +810,47 @@ pub fn stability_margins_all(
         Loop::Tf(t) => {
             let (w_180, w180_resp, wc, wc_resp, wstab, ws_resp);
             if t.isctime(false) {
-                let (num_iw, den_iw) = (poly_iw(&t.num[0][0]), poly_iw(&t.den[0][0]));
-                w_180 = poly_iw_real_crossing(&num_iw, &den_iw, epsw)?;
-                w180_resp = w_180.iter().map(|&w| tf_eval(t, c64::new(0.0, w))).collect::<Vec<_>>();
-                wc = poly_iw_mag1_crossing(&num_iw, &den_iw, epsw)?;
-                wc_resp = wc.iter().map(|&w| tf_eval(t, c64::new(0.0, w))).collect::<Vec<_>>();
-                wstab = poly_iw_wstab(&num_iw, &den_iw, epsw)?;
-                ws_resp = wstab.iter().map(|&w| tf_eval(t, c64::new(0.0, w))).collect::<Vec<_>>();
+                let poly = (|| -> Result<_> {
+                    let (num_iw, den_iw) = (poly_iw(&t.num[0][0]), poly_iw(&t.den[0][0]));
+                    Ok((
+                        poly_iw_real_crossing(&num_iw, &den_iw, epsw)?,
+                        poly_iw_mag1_crossing(&num_iw, &den_iw, epsw)?,
+                        poly_iw_wstab(&num_iw, &den_iw, epsw)?,
+                    ))
+                })();
+                /* python's polynomial method loses accuracy as the order
+                 * grows (spurious and missed crossings from n ~ 64, inf/NaN
+                 * coefficients from n ~ 256); with `Best`, results it cannot
+                 * confirm are recomputed by a frequency sweep */
+                let mut ev = None;
+                let sweep = opts.method == MarginMethod::Best
+                    && match &poly {
+                        Err(_) => true,
+                        Ok((a, b, c)) => {
+                            let e = LoopEval::new(ss_loop.as_ref(), t)?;
+                            let a: Vec<f64> =
+                                a.iter().copied().filter(|&w| cle0(tf_eval(t, c64::new(0.0, w)))).collect();
+                            let ok = crossings_verified(&e, &a, b, c);
+                            ev = Some(e);
+                            !ok
+                        }
+                    };
+                if sweep {
+                    let e = match ev {
+                        Some(e) => e,
+                        None => LoopEval::new(ss_loop.as_ref(), t)?,
+                    };
+                    let (a, b, c) = sweep_crossings(&e, epsw)?;
+                    w180_resp = a.iter().map(|&w| e.at(w)).collect::<Vec<_>>();
+                    wc_resp = b.iter().map(|&w| e.at(w)).collect::<Vec<_>>();
+                    ws_resp = c.iter().map(|&w| e.at(w)).collect::<Vec<_>>();
+                    (w_180, wc, wstab) = (a, b, c);
+                } else {
+                    (w_180, wc, wstab) = poly?;
+                    w180_resp = w_180.iter().map(|&w| tf_eval(t, c64::new(0.0, w))).collect::<Vec<_>>();
+                    wc_resp = wc.iter().map(|&w| tf_eval(t, c64::new(0.0, w))).collect::<Vec<_>>();
+                    ws_resp = wstab.iter().map(|&w| tf_eval(t, c64::new(0.0, w))).collect::<Vec<_>>();
+                }
             } else {
                 let z = poly_z_invz(t)?;
                 let (zz, w) = poly_z_real_crossing(&z, epsw)?;

@@ -84,20 +84,59 @@ fn margins(n: usize) -> control_rs::Result<Vec<f64>> {
     Ok(vec![m.gm, m.pm, m.sm, m.wpc, m.wgc, m.wms])
 }
 
-/// Regression: margins of the (0, 0) channel differed from python at n=64/128.
-fn check_margins(n: usize, rtol: f64) {
-    let py = common::vec_f(&expected(&format!("margins_n{n}")));
-    let r = margins(n).unwrap();
-    common::assert_vec_close(&r, &py, rtol, 1e-9, &format!("margins n={n}"));
+/// Consistency of margins with the loop evaluated directly from the
+/// state-space model: `G(i wpc)` real with `gm = 1/|G|`, `|G(i wgc)| = 1`
+/// with the matching phase margin, and `sm = |1 + G(i wms)|`.
+fn check_consistent(n: usize, m: &[f64]) {
+    let siso = load(n).subsystem(&[0], &[0]).unwrap();
+    let g = |w: f64| siso.eval_at(c64::new(0.0, w)).unwrap()[(0, 0)];
+    let (gp, gc, gs) = (g(m[3]), g(m[4]), g(m[5]));
+    assert!(gp.im.abs() <= 1e-6 * gp.norm() && gp.re < 0.0, "G(i wpc) = {gp} not negative real (n={n})");
+    common::assert_close(m[0], 1.0 / gp.norm(), 1e-6, 0.0, "gm vs 1/|G(i wpc)|");
+    common::assert_close(gc.norm(), 1.0, 1e-6, 0.0, "|G(i wgc)|");
+    common::assert_close(m[1], gc.arg().to_degrees().rem_euclid(360.0) - 180.0, 1e-6, 1e-9, "pm vs arg G(i wgc)");
+    common::assert_close(m[2], (gs + 1.0).norm(), 1e-6, 0.0, "sm vs |1 + G(i wms)|");
 }
 
+/// Regression: at n=64 the stability margin came from a spurious root of the
+/// degree-4n polynomial (sm 6.24 at 13.63 rad/s; the true local minimum is
+/// 4.0174 at 13.310). gm/pm match python closely; python's own sm/wms carry
+/// root-finding error of ~1e-4 (4.017593 at 13.309039), hence 5e-4.
 #[test]
 fn margins_n64() {
-    check_margins(64, 1e-6);
+    let py = common::vec_f(&expected("margins_n64"));
+    let r = margins(64).unwrap();
+    for k in [0, 1, 3, 4] {
+        common::assert_close(r[k], py[k], 1e-6, 1e-9, &format!("margins n=64 [{k}]"));
+    }
+    for k in [2, 5] {
+        common::assert_close(r[k], py[k], 5e-4, 0.0, &format!("margins n=64 [{k}]"));
+    }
+    check_consistent(64, &r);
 }
 
+/// At n=128 python's polynomial method itself returns spurious crossings
+/// (gm 0.0798 at 0.62 rad/s where G is not real), so the expected values are
+/// the true margins from a dense modal frequency sweep of the same system
+/// (gm 0.08125 at 27.249, pm -109.697 at 32.549, sm 2.44304 at 8.0224), at
+/// the grid's 1e-3 resolution, plus the consistency checks.
 #[test]
 fn margins_n128() {
-    check_margins(128, 1e-6);
+    let r = margins(128).unwrap();
+    let truth = [0.08125, -109.6974, 2.443037, 27.24943, 32.54861, 8.02237];
+    common::assert_vec_close(&r, &truth, 1e-3, 0.0, "margins n=128");
+    check_consistent(128, &r);
 }
+
+/// python fails at n=256 (inf/NaN polynomial coefficients); the sweep gives
+/// the true margins (gm 0.387299 at 41.037, pm 120.907 at 78.475, sm 0.82213
+/// at 50.572 from the dense modal sweep).
+#[test]
+fn margins_n256() {
+    let r = margins(256).unwrap();
+    let truth = [0.387299, 120.9073, 0.82213, 41.03694, 78.47521, 50.57228];
+    common::assert_vec_close(&r, &truth, 1e-3, 0.0, "margins n=256");
+    check_consistent(256, &r);
+}
+
 
