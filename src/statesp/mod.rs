@@ -233,10 +233,21 @@ impl StateSpace {
             self.c.as_ref(),
             self.d.as_ref(),
         );
+        // Reference: Req: SRS-LTI-010, SRS-LTI-011, plans/20261219_184813_simd-timeresp-and-hessenberg-eval.md
+        // Points are independent, so they are evaluated on rayon's pool; below
+        // PAR_MIN_STATES the per-point work is too small to repay the threading.
+        const PAR_MIN_STATES: usize = 32;
+        let evals: Vec<Option<CMat>> = if n >= PAR_MIN_STATES && x.len() > 1 {
+            use rayon::prelude::*;
+            x.par_iter().map(|&s| ev.eval(s)).collect()
+        } else {
+            x.iter().map(|&s| ev.eval(s)).collect()
+        };
         let mut zeros_cache: Option<Vec<c64>> = None;
         x.iter()
-            .map(|&s| {
-                match ev.eval(s).ok_or(()) {
+            .zip(evals)
+            .map(|(&s, g)| {
+                match g.ok_or(()) {
                     Ok(g) => Ok(g),
                     Err(_) => {
                         if zeros_cache.is_none() {
