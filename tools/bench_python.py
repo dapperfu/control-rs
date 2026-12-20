@@ -186,9 +186,14 @@ CASES = {
     "gram": ss_case("ss", lambda s: ct.gram(s, 'c'), lambda x: {"Wc": mat(x)}),
     "poles": ss_case("ss", lambda s: ct.poles(s), lambda v: {"set:poles": cset(v)}),
     "zeros": ss_case("ss", lambda s: ct.zeros(s), lambda v: {"set:zeros": cset(v)}),
+    # Coefficients and G(j w) at EVAL_W; bench_all passes either group
+    # (CASE_ALT): TB04AD's rank decisions at rounding level can pick
+    # different, equally valid minimal row degrees in Rust and Fortran.
     "ss2tf": ss_case("ss", lambda s: ct.ss2tf(s), lambda t: {
         "num": [float(c) for row in t.num for p in row for c in p],
-        "den": [float(c) for row in t.den for p in row for c in p]}),
+        "den": [float(c) for row in t.den for p in row for c in p],
+        **{f"g{i}_{part}": v for i, w in enumerate(EVAL_W)
+           for part, v in cplx(t(1j * w)).items()}}),
     "tf2ss": (SIZES, tf2ss_setup, lambda t: ct.tf2ss(t), evals),
     "c2d": ss_case("ss", lambda s: ct.c2d(s, 0.1), ssmats),
     "minreal": ss_case("ss", lambda s: ct.minreal(s, verbose=False), evals),

@@ -120,8 +120,19 @@ pub fn prepare(case: &str, n: usize) -> Option<Prepared> {
         "poles" => ss_case("ss", n, |s| s.poles(), |_, v| Ok(vec![("set:poles".into(), cset(&v))])),
         "zeros" => ss_case("ss", n, |s| s.zeros(), |_, v| Ok(vec![("set:zeros".into(), cset(&v))])),
         "ss2tf" => ss_case("ss", n, |s| ss2tf(s, &IoOptions::default()), |_, t| {
+            // Coefficients and G(j w) at EVAL_W; bench_all passes either group
+            // (CASE_ALT): TB04AD's rank decisions at rounding level can pick
+            // different, equally valid minimal row degrees on each side.
+            // Reference: plans/20261219_234622_use-rlicot-sb10-and-tb04ad.md
             let f = |p: &Vec<Vec<Vec<f64>>>| p.iter().flatten().flatten().copied().collect();
-            Ok(vec![("num".into(), f(&t.num)), ("den".into(), f(&t.den))])
+            let mut out: Out = vec![("num".into(), f(&t.num)), ("den".into(), f(&t.den))];
+            let x: Vec<c64> = EVAL_W.iter().map(|&w| c64::new(0.0, w)).collect();
+            for (i, g) in t.horner(&x).iter().enumerate() {
+                let (re, im) = cmat(g);
+                out.push((format!("g{i}_re"), re));
+                out.push((format!("g{i}_im"), im));
+            }
+            Ok(out)
         }),
         "tf2ss" => {
             let t = load_tf(n);
