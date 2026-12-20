@@ -31,7 +31,7 @@ Out of scope: `polyval`/`horner` across frequency points, hand SIMD in other mod
 - [x] Save this plan to `plans/` and commit it
 - [x] Run TP-001 baseline on an idle machine and record numbers below
 - [x] Add performance SRS requirements (time-response simulation, multi-point frequency evaluation, small-n no-regression) in `reqs/srs/`: SRS-TIMERESP-008, SRS-TIMERESP-009, SRS-LTI-010, SRS-LTI-011
-- [ ] Add `pulp` (0.22.x, matching faer) and `rayon` to `Cargo.toml`
+- [x] Add `pulp` (0.22.x, matching faer) and `rayon` to `Cargo.toml`
 - [ ] Keep scalar `matvec` and `HessenbergEvaluator::eval` as `cfg(test)` oracles with cross-check tests
 - [ ] Simulation: contiguous per-step state buffer, reused output buffers, transpose once at end
 - [ ] Simulation: batch per-input traces of step/impulse into one faer GEMM per time step
