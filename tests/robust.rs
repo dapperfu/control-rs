@@ -113,8 +113,7 @@ fn mixsyn_siso() {
     let n = hinf(&cl);
     /*
      * Purpose: Check the closed loop meets the synthesized gamma within numerical accuracy.
-     * Rationale: Bisection stops next to gamma_opt, where X diverges (rcond(I+X) ~ 1e-13 here), so the central controller's achieved norm can exceed gamma by a few ppm.
-     * Assumptions: hinfsyn bisects gamma to GTOL = 1e-6 relative accuracy.
+     * Rationale: SB10AD scans gamma down to the boundary where the Y-Riccati solution becomes singular (rcond(Y) = 0, as python with slycot), so the central controller exceeds gamma by about 3.5e-6 relative; a 1e-6 margin fails.
      */
     assert!(n <= gam * (1.0 + 1e-5), "||CL|| {n} > gamma {gam}");
     assert!(n >= gam * 0.99, "||CL|| {n} far below gamma {gam}");
