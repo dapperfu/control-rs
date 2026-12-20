@@ -3,7 +3,7 @@
 
 use crate::error::{Error, Result};
 use crate::iosys::InputOutputSystem;
-use crate::linalg::{Mat, MatRef, eye, singular_values};
+use crate::linalg::{Mat, eye};
 use crate::lti::System;
 use crate::statesp::StateSpace;
 use rlicot::s::sb10::{Sb10adJob, sb10ad, sb10hd};
@@ -34,30 +34,6 @@ pub fn h2syn(p: &StateSpace, nmeas: usize, ncon: usize) -> Result<StateSpace> {
     StateSpace::new(r.ak, r.bk, r.ck, r.dk)
 }
 
-/// Purpose: Reject plants whose D12 lacks full column rank or D21 full row rank.
-/// Rationale: SB10PD tests `sigma_min / sigma_max <= tol`, which is `NaN` (and passes) for a zero block; SB10AD then finds no stabilizing gamma and its scan from `gamma = 1e100` never terminates (python with slycot hangs the same way).
-/// Reference: Plan TODO Phase 2, plans/20261219_234622_use-rlicot-sb10-and-tb04ad.md
-/// Reference: SLICOT SB10PD
-fn check_feedthrough_rank(p: &StateSpace, nmeas: usize, ncon: usize) -> Result<()> {
-    let (np, m) = (p.d.nrows(), p.d.ncols());
-    if ncon > m || nmeas > np {
-        return Err(Error::Value("hinfsyn: ncon or nmeas exceeds the plant dimensions".into()));
-    }
-    let (np1, m1) = (np - nmeas, m - ncon);
-    let full_rank = |blk: MatRef<'_, f64>| -> Result<bool> {
-        let s = singular_values(blk)?;
-        let k = blk.nrows().min(blk.ncols());
-        Ok(k == 0 || (s[0] > 0.0 && s[k - 1] > f64::EPSILON.sqrt() * s[0]))
-    };
-    if !full_rank(p.d.submatrix(0, m1, np1, ncon))? {
-        return Err(Error::Value("hinfsyn: D12 does not have full column rank".into()));
-    }
-    if !full_rank(p.d.submatrix(np1, 0, nmeas, m1))? {
-        return Err(Error::Value("hinfsyn: D21 does not have full row rank".into()));
-    }
-    Ok(())
-}
-
 /// Purpose: H-infinity optimal output-feedback controller synthesis (`hinfsyn`).
 /// Rationale: SLICOT SB10AD through `rlicot` with python's slycot arguments: initial `gamma = 1e100`, `job = 3` (bisection then scan), `gtol = actol = 0` (routine defaults). The closed loop is SB10AD's `[AC BC; CC DC]`.
 /// Constraints: SB10AD errors (rank conditions, Riccati failure, no stabilizing controller) are returned as `Slycot` errors, as python raises a slycot error.
@@ -66,7 +42,6 @@ fn check_feedthrough_rank(p: &StateSpace, nmeas: usize, ncon: usize) -> Result<(
 /// Reference: python-control/control/robust.py, hinfsyn
 /// Reference: SLICOT SB10AD
 pub fn hinfsyn(p: &StateSpace, nmeas: usize, ncon: usize) -> Result<HinfsynResult> {
-    check_feedthrough_rank(p, nmeas, ncon)?;
     let r = sb10ad(
         Sb10adJob::Combined,
         ncon,
