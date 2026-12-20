@@ -112,3 +112,28 @@ Reference (unverified, SSS-PROC-003): Book: K. J. Astrom, R. M. Murray, Feedback
 RELATIONS:
 - TYPE: Parent
   VALUE: SSS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-TIMERESP-008
+TITLE: Vectorized linear simulation state update
+STATEMENT: >>>
+The linear simulation behind forced_response, step_response, impulse_response and initial_response SHALL compute the per-time-step state and output updates with SIMD kernels whose instruction set is selected at runtime, SHALL compute the per-input traces of one step_response or impulse_response call as one matrix-matrix product per time step, and SHALL NOT allocate heap memory per time step. Results SHALL still agree per SSS-NUM-001 and pass the existing tests at their current tolerances.
+<<<
+COMMENT: >>>
+Verification: TP-001 step_response and forced_response at n >= 64 SHALL show a lower Rust median than the baseline recorded in plans/20261219_184813_simd-timeresp-and-hessenberg-eval.md, measured under comparable load; a test SHALL cross-check the vectorized update against the retained scalar implementation.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BENCH-001
+- TYPE: Parent
+  VALUE: SSS-NUM-001
+
+[REQUIREMENT]
+UID: SRS-TIMERESP-009
+TITLE: No small-system regression in linear simulation
+STATEMENT: >>>
+For systems with at most 8 states, the TP-001 median time of forced_response and step_response SHALL NOT exceed the baseline recorded in plans/20261219_184813_simd-timeresp-and-hessenberg-eval.md by more than 5%.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BENCH-001
