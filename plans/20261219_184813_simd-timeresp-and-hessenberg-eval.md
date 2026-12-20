@@ -29,7 +29,7 @@ Out of scope: `polyval`/`horner` across frequency points, hand SIMD in other mod
 ## TODOs
 
 - [x] Save this plan to `plans/` and commit it
-- [ ] Run TP-001 baseline on an idle machine and record numbers below
+- [x] Run TP-001 baseline on an idle machine and record numbers below
 - [ ] Add performance SRS requirements (time-response simulation, multi-point frequency evaluation, small-n no-regression) in `reqs/srs/`
 - [ ] Add `pulp` (0.22.x, matching faer) and `rayon` to `Cargo.toml`
 - [ ] Keep scalar `matvec` and `HessenbergEvaluator::eval` as `cfg(test)` oracles with cross-check tests
@@ -44,6 +44,29 @@ Out of scope: `polyval`/`horner` across frequency points, hand SIMD in other mod
 
 ## Results
 
+Baseline run 2026-12-19 21:39 to 2026-12-20 01:31 on commit 3a2c27f, NOT idle: load average 10.2 at start (two RLICOT `compare` tests running, and from about 00:20 a second `tools/bench_all.py` run from another session). Treat these as noisy; rerun both sides on an idle machine before claiming speedups. Median Rust time, python-control in parentheses. `impulse_response` and `initial_response` are not TP-001 cases. Full log not committed; `docs/bench/results.json` was being overwritten by the other run.
+
 | Case | n | Baseline | After | Speedup |
 |---|---|---|---|---|
-| | | | | |
+| frequency_response | 8 | 0.001252 s (py 0.01085 s) | | |
+| frequency_response | 16 | 0.002925 s (py 0.01239 s) | | |
+| frequency_response | 32 | 0.008981 s (py 0.01832 s) | | |
+| frequency_response | 64 | 0.04837 s (py 0.05208 s) | | |
+| frequency_response | 128 | 0.3828 s (py 0.2859 s) | | |
+| frequency_response | 256 | 2.725 s (py 2.241 s) | | |
+| frequency_response | 512 | 19.47 s (py 12.33 s) | | |
+| step_response | 8 | 0.0005972 s (py 0.007346 s) | | |
+| step_response | 16 | 0.002032 s (py 0.01639 s) | | |
+| step_response | 32 | 0.007903 s (py 0.03754 s) | | |
+| step_response | 64 | 0.03347 s (py 0.09369 s) | | |
+| step_response | 128 | 0.206 s (py 0.3718 s) | | |
+| step_response | 256 | 1.676 s (py 3.095 s) | | |
+| step_response | 512 | 12.1 s (py 25.45 s) | | |
+| forced_response | 8 | 0.0005346 s (py 0.00798 s) | | |
+| forced_response | 16 | 0.0009164 s (py 0.006229 s) | | |
+| forced_response | 32 | 0.001922 s (py 0.007475 s) | | |
+| forced_response | 64 | 0.006107 s (py 0.009745 s) | | |
+| forced_response | 128 | 0.02691 s (py 0.02176 s) | | |
+| forced_response | 256 | 0.1586 s (py 0.09079 s) | | |
+| forced_response | 512 | 1.047 s (py 0.3683 s) | | |
+| forced_response | 1024 | 8.901 s (py 3.657 s) | | |
