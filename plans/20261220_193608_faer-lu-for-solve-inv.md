@@ -28,6 +28,7 @@ Scratch measurements (load average 6–7, rough):
 | 5 | `det` | Included: confirm it is faer-backed and covered by a test |
 | 6 | `inv` | Uses faer's LU inverse directly, with the same singular check |
 | 7 | Threads | faer `Par::rayon(0)` above a measured size cutoff, `Par::Seq` below it |
+| 7a | Threads elsewhere | Only the LU threads. faer's `rayon` feature is on, and a `ctor` load-time function sets faer's global default back to `Par::Seq`; the LU passes its own `Par` |
 | 8 | Small matrices | No more than 5% slower at n ≤ 8; keep the old LU below a cutoff only if faer is slower |
 | 9 | Requirements | New SRS requirements in `reqs/srs/SRS-statesp.sdoc`, committed before code |
 | 10 | Measurement | Targeted old-vs-new timings first, then a full TP-001 rerun at the end |
