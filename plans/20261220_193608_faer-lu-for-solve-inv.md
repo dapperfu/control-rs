@@ -40,12 +40,31 @@ Scratch measurements (load average 6–7, rough):
 - faer's LU does not fail on a singular matrix. The check reads the U diagonal after factorization.
 - Complex `csolve` uses faer's `c64` LU with the same rule.
 
+## Rayon cutoff measurement
+
+faer 0.24.4 `partial_piv_lu().solve`, single-threaded (`Par::Seq`) against `Par::rayon(0)` on 8 cores, median time, with faer's `rayon` feature enabled in a scratch crate. Load average 2.7–3.3, two runs; the second run is shown for n ≥ 64, the first for n < 64.
+
+| n | RHS | Seq | Rayon | Rayon / Seq |
+|---|---|---|---|---|
+| 32 | 32 | 18 µs | 18 µs | 0.96 |
+| 64 | 64 | 111 µs | 306 µs | 2.77 |
+| 128 | 128 | 0.85 ms | 14.0 ms | 16.5 |
+| 256 | 256 | 4.6 ms | 16.4 ms | 3.56 |
+| 384 | 384 | 15.0 ms | 15.9 ms | 1.06 |
+| 512 | 512 | 48.5 ms | 82.4 ms | 1.70 |
+| 1024 | 8 | 62 ms | 394 ms | 6.39 |
+| 1024 | 1024 | 236 ms | 404 ms | 1.71 |
+
+Rayon was never reliably faster at any size up to 1024, with 8 or n right-hand sides. The first run had Rayon ahead only at 384×384 (0.90) and 512×512 (0.72); the second run reversed both. Result: no cutoff in the measured range; the LU runs `Par::Seq` at every size. This departs from decision 7 and needs the user's confirmation.
+
+Side effect found: faer's `rayon` feature is off in this project (`default-features = false`). Turning it on changes faer's global default parallelism from `Seq` to `Rayon(0)` for every faer operation in the library, not only the LU.
+
 ## TODOs
 
 - [x] Save this plan to `plans/` and commit it
 - [x] Write SRS-STATESP-012 (faer-backed `solve`/`csolve`/`inv`, singular rule, tolerance) and SRS-STATESP-013 (no more than 5% slowdown at n ≤ 8) in `reqs/srs/SRS-statesp.sdoc`
 - [x] Keep `lu_solve` as a `cfg(test)` oracle with tests comparing `solve`, `csolve` and `inv` against it, including singular inputs
-- [ ] Measure faer LU single- and multi-threaded at n = 64..1024 and record the rayon cutoff here
+- [x] Measure faer LU single- and multi-threaded at n = 64..1024 and record the rayon cutoff here
 - [ ] Switch `solve` and `csolve` to faer's partial-pivot LU with the singular-pivot check and the measured cutoff
 - [ ] Switch `inv` to faer's LU inverse with the same check
 - [ ] Confirm `det` is faer-backed and add a test if none covers it
