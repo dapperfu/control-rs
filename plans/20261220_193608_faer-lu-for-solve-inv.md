@@ -55,7 +55,21 @@ faer 0.24.4 `partial_piv_lu().solve`, single-threaded (`Par::Seq`) against `Par:
 | 1024 | 8 | 62 ms | 394 ms | 6.39 |
 | 1024 | 1024 | 236 ms | 404 ms | 1.71 |
 
-Rayon was never reliably faster at any size up to 1024, with 8 or n right-hand sides. The first run had Rayon ahead only at 384×384 (0.90) and 512×512 (0.72); the second run reversed both. Result: no cutoff in the measured range; the LU runs `Par::Seq` at every size. This departs from decision 7 and needs the user's confirmation.
+Rayon was never reliably faster at any size up to 1024, with 8 or n right-hand sides. The first run had Rayon ahead only at 384×384 (0.90) and 512×512 (0.72); the second run reversed both. The user kept decision 7 (Rayon for large n), so the measurement was extended to larger sizes (load average 2.2 at start, 4.4 at end, one run):
+
+| n | RHS | Seq | Rayon | Rayon / Seq |
+|---|---|---|---|---|
+| 768 | 8 | 29 ms | 81 ms | 2.77 |
+| 768 | 768 | 86 ms | 65 ms | 0.75 |
+| 1024 | 8 | 60 ms | 143 ms | 2.37 |
+| 1024 | 1024 | 221 ms | 167 ms | 0.76 |
+| 1536 | 8 | 186 ms | 115 ms | 0.62 |
+| 1536 | 1536 | 847 ms | 444 ms | 0.52 |
+| 2048 | 2048 | 1.50 s | 0.93 s | 0.62 |
+| 3072 | 3072 | 5.00 s | 1.61 s | 0.32 |
+| 4096 | 4096 | 11.1 s | 4.36 s | 0.39 |
+
+At n = 768 and 1024 the result depends on the run and on the number of right-hand sides. From n = 1536 Rayon is faster for both 8 and n right-hand sides. Cutoff: Rayon for matrices of size 1536 or more, `Par::Seq` below.
 
 Side effect found: faer's `rayon` feature is off in this project (`default-features = false`). Turning it on changes faer's global default parallelism from `Seq` to `Rayon(0)` for every faer operation in the library, not only the LU.
 
