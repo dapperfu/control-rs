@@ -80,7 +80,7 @@ Side effect found: faer's `rayon` feature is off in this project (`default-featu
 - [x] Write SRS-STATESP-012 (faer-backed `solve`/`csolve`/`inv`, singular rule, tolerance) and SRS-STATESP-013 (no more than 5% slowdown at n ≤ 8) in `reqs/srs/SRS-statesp.sdoc`
 - [x] Keep `lu_solve` as a `cfg(test)` oracle with tests comparing `solve`, `csolve` and `inv` against it, including singular inputs
 - [x] Measure faer LU single- and multi-threaded at n = 64..1024 and record the rayon cutoff here
-- [ ] Switch `solve` and `csolve` to faer's partial-pivot LU with the singular-pivot check and the measured cutoff
+- [x] Switch `solve` and `csolve` to faer's partial-pivot LU with the singular-pivot check and the measured cutoff
 - [ ] Switch `inv` to faer's LU inverse with the same check
 - [ ] Confirm `det` is faer-backed and add a test if none covers it
 - [ ] Small-n check: old vs new at n = 2, 4, 8, no more than 5% slower

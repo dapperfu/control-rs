@@ -179,55 +179,36 @@ impl Field for c64 {
     }
 }
 
-/// LU with partial pivoting, in place; returns pivots, or error on an exactly zero pivot.
-fn lu_solve<T: Field>(mut a: Vec<Vec<T>>, mut b: Vec<Vec<T>>) -> Result<Vec<Vec<T>>> {
-    let n = a.len();
-    let m = b.first().map_or(0, |r| r.len());
-    for k in 0..n {
-        let p = (k..n)
-            .max_by(|&i, &j| {
-                a[i][k]
-                    .abs()
-                    .partial_cmp(&a[j][k].abs())
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            })
-            .unwrap_or(k);
-        if a[p][k].abs() == 0.0 || a[p][k].abs().is_nan() {
-            return Err(Error::LinAlg("Singular matrix".into()));
-        }
-        a.swap(k, p);
-        b.swap(k, p);
-        for i in k + 1..n {
-            let f = a[i][k] / a[k][k];
-            if f.abs() == 0.0 {
-                continue;
-            }
-            for j in k..n {
-                let t = a[k][j];
-                a[i][j] = a[i][j] - f * t;
-            }
-            for j in 0..m {
-                let t = b[k][j];
-                b[i][j] = b[i][j] - f * t;
-            }
-        }
-    }
-    for k in (0..n).rev() {
-        for j in 0..m {
-            let mut s = b[k][j];
-            for l in k + 1..n {
-                s = s - a[k][l] * b[l][j];
-            }
-            b[k][j] = s / a[k][k];
-        }
-    }
-    Ok(b)
-}
+/// Smallest matrix size at which the LU factorization and solve run on rayon threads.
+/// Measured in plans/20261220_193608_faer-lu-for-solve-inv.md: threads lost at every size up to 1024 and won from 1536.
+const LU_PAR_MIN: usize = 1536;
 
-fn to_vv<T: Copy>(a: MatRef<'_, T>) -> Vec<Vec<T>> {
-    (0..a.nrows())
-        .map(|i| (0..a.ncols()).map(|j| a[(i, j)]).collect())
-        .collect()
+/// Purpose: Solve `A X = B` with faer's blocked partial-pivot LU, raising numpy's error on an exactly zero or NaN pivot.
+/// Rationale: The previous unblocked LU on nested `Vec`s took over half of `expm` at large n; faer's LU is 14-20x faster there. faer does not report singularity, so the U diagonal is checked after factorization.
+/// Constraints: Threads only from `LU_PAR_MIN`, passing its own `Par` so faer's global default (single-threaded, set at load) is not used.
+/// Reference: Req: SRS-STATESP-012, plans/20261220_193608_faer-lu-for-solve-inv.md
+fn lu_solve<T: Field + faer::traits::ComplexField>(a: MatRef<'_, T>, b: MatRef<'_, T>) -> Result<Mat<T>> {
+    use faer::dyn_stack::{MemBuffer, MemStack};
+    use faer::linalg::lu::partial_pivoting::{factor, solve};
+    let n = a.nrows();
+    let par = if n >= LU_PAR_MIN { faer::Par::rayon(0) } else { faer::Par::Seq };
+    let mut lu = a.to_owned();
+    let mut x = b.to_owned();
+    let (mut fwd, mut bwd) = (vec![0usize; n], vec![0usize; n]);
+    let mut mem = MemBuffer::new(
+        factor::lu_in_place_scratch::<usize, T>(n, n, par, Default::default())
+            .or(solve::solve_in_place_scratch::<usize, T>(n, x.ncols(), par)),
+    );
+    let stack = MemStack::new(&mut mem);
+    let (_, perm) = factor::lu_in_place(lu.as_mut(), &mut fwd, &mut bwd, par, stack, Default::default());
+    if (0..n).any(|i| {
+        let d = Field::abs(lu[(i, i)]);
+        d == 0.0 || d.is_nan()
+    }) {
+        return Err(Error::LinAlg("Singular matrix".into()));
+    }
+    solve::solve_in_place(lu.as_ref(), lu.as_ref(), perm, x.as_mut(), par, stack);
+    Ok(x)
 }
 
 /// Solve `A X = B` (`np.linalg.solve`). Singular `A` gives `Error::LinAlg`.
@@ -235,8 +216,7 @@ pub fn solve(a: MatRef<'_, f64>, b: MatRef<'_, f64>) -> Result<Mat<f64>> {
     if a.nrows() != a.ncols() || a.nrows() != b.nrows() {
         return Err(Error::Dimension("solve: incompatible dimensions".into()));
     }
-    let x = lu_solve(to_vv(a), to_vv(b))?;
-    Ok(Mat::from_fn(b.nrows(), b.ncols(), |i, j| x[i][j]))
+    lu_solve(a, b)
 }
 
 /// Complex `A X = B`.
@@ -244,8 +224,7 @@ pub fn csolve(a: MatRef<'_, c64>, b: MatRef<'_, c64>) -> Result<CMat> {
     if a.nrows() != a.ncols() || a.nrows() != b.nrows() {
         return Err(Error::Dimension("solve: incompatible dimensions".into()));
     }
-    let x = lu_solve(to_vv(a), to_vv(b))?;
-    Ok(Mat::from_fn(b.nrows(), b.ncols(), |i, j| x[i][j]))
+    lu_solve(a, b)
 }
 
 /// Matrix inverse (`np.linalg.inv`).
@@ -887,6 +866,25 @@ mod oracle {
             let got = super::inv(mat_of(&a).as_ref()).unwrap();
             assert_close(&got, &want, &format!("inv {n}"));
         }
+    }
+
+    #[test]
+    fn empty_system_solves_to_empty() {
+        let x = super::solve(faer::Mat::<f64>::zeros(0, 0).as_ref(), faer::Mat::<f64>::zeros(0, 2).as_ref()).unwrap();
+        assert_eq!((x.nrows(), x.ncols()), (0, 2));
+    }
+
+    /// The threaded path (`n >= LU_PAR_MIN`) is checked by residual; the scalar oracle is too slow at this size.
+    #[test]
+    fn threaded_solve_has_small_residual() {
+        let mut seed = 19;
+        let n = super::LU_PAR_MIN;
+        let a = mat_of(&rmat(n, n, &mut seed, true));
+        let b = mat_of(&rmat(n, 2, &mut seed, false));
+        let x = super::solve(a.as_ref(), b.as_ref()).unwrap();
+        let r = &a * &x - &b;
+        let worst = (0..n).flat_map(|i| (0..2).map(move |j| (i, j))).map(|(i, j)| r[(i, j)].abs()).fold(0.0, f64::max);
+        assert!(worst <= 1e-10, "residual {worst}");
     }
 
     #[test]
