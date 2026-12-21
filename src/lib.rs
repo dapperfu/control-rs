@@ -98,3 +98,12 @@ pub use nlsys::{
     InputOutputResponse, InterconnectedSystem, NonlinearIOSystem, OperatingPoint, connection_table,
     find_eqpt, find_operating_point, input_output_response, interconnect, linearize, nlsys,
 };
+
+/// Purpose: Reset faer's global parallelism to single-threaded when the library loads.
+/// Rationale: faer's `rayon` feature is enabled only so the LU behind `linalg::solve` can thread large matrices, and that feature switches faer's default for every other operation to multi-threaded. Measured threading did not help below n = 1536, so everything else stays `Par::Seq`; a program can still call `faer::set_global_parallelism` after start-up.
+/// Constraints: Runs before `main`; it only stores an atomic and touches no other runtime state.
+/// Reference: Req: SRS-STATESP-012, plans/20261220_193608_faer-lu-for-solve-inv.md
+#[ctor::ctor(unsafe)]
+fn faer_sequential_by_default() {
+    faer::set_global_parallelism(faer::Par::Seq);
+}
