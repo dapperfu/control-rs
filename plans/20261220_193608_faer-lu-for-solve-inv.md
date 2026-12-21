@@ -43,7 +43,7 @@ Scratch measurements (load average 6–7, rough):
 ## TODOs
 
 - [x] Save this plan to `plans/` and commit it
-- [ ] Write SRS-STATESP-012 (faer-backed `solve`/`csolve`/`inv`, singular rule, tolerance) and SRS-STATESP-013 (no more than 5% slowdown at n ≤ 8) in `reqs/srs/SRS-statesp.sdoc`
+- [x] Write SRS-STATESP-012 (faer-backed `solve`/`csolve`/`inv`, singular rule, tolerance) and SRS-STATESP-013 (no more than 5% slowdown at n ≤ 8) in `reqs/srs/SRS-statesp.sdoc`
 - [ ] Keep `lu_solve` as a `cfg(test)` oracle with tests comparing `solve`, `csolve` and `inv` against it, including singular inputs
 - [ ] Measure faer LU single- and multi-threaded at n = 64..1024 and record the rayon cutoff here
 - [ ] Switch `solve` and `csolve` to faer's partial-pivot LU with the singular-pivot check and the measured cutoff
