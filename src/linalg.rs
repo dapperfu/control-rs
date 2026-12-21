@@ -770,3 +770,139 @@ pub fn np_array_repr(a: MatRef<'_, f64>) -> String {
     }
     format!("array({})", np_rows(a, ", ", "      "))
 }
+
+/// Purpose: Test-only copy of the hand-written LU solve that backed `solve`, `csolve` and `inv` before the faer LU change.
+/// Rationale: Cross-checks the faer-backed routines on random and singular inputs.
+/// Reference: Req: SRS-STATESP-012, plans/20261220_193608_faer-lu-for-solve-inv.md
+#[cfg(test)]
+mod oracle {
+    use super::{Error, Field, Result};
+
+    #[allow(clippy::needless_range_loop)] // verbatim copy of the old LU
+    pub fn lu_solve_scalar<T: Field>(mut a: Vec<Vec<T>>, mut b: Vec<Vec<T>>) -> Result<Vec<Vec<T>>> {
+        let n = a.len();
+        let m = b.first().map_or(0, |r| r.len());
+        for k in 0..n {
+            let p = (k..n)
+                .max_by(|&i, &j| {
+                    a[i][k]
+                        .abs()
+                        .partial_cmp(&a[j][k].abs())
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
+                .unwrap_or(k);
+            if a[p][k].abs() == 0.0 || a[p][k].abs().is_nan() {
+                return Err(Error::LinAlg("Singular matrix".into()));
+            }
+            a.swap(k, p);
+            b.swap(k, p);
+            for i in k + 1..n {
+                let f = a[i][k] / a[k][k];
+                if f.abs() == 0.0 {
+                    continue;
+                }
+                for j in k..n {
+                    let t = a[k][j];
+                    a[i][j] = a[i][j] - f * t;
+                }
+                for j in 0..m {
+                    let t = b[k][j];
+                    b[i][j] = b[i][j] - f * t;
+                }
+            }
+        }
+        for k in (0..n).rev() {
+            for j in 0..m {
+                let mut s = b[k][j];
+                for l in k + 1..n {
+                    s = s - a[k][l] * b[l][j];
+                }
+                b[k][j] = s / a[k][k];
+            }
+        }
+        Ok(b)
+    }
+
+    fn lcg(seed: &mut u64) -> f64 {
+        *seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((*seed >> 11) as f64 / (1u64 << 53) as f64) * 2.0 - 1.0
+    }
+
+    /// Random `n x n` matrix with `n` added to the diagonal, so it is well conditioned.
+    fn rmat(n: usize, m: usize, seed: &mut u64, boost: bool) -> Vec<Vec<f64>> {
+        (0..n).map(|i| (0..m).map(|j| lcg(seed) + if boost && i == j { n as f64 } else { 0.0 }).collect()).collect()
+    }
+
+    fn mat_of<T: Copy>(v: &[Vec<T>]) -> faer::Mat<T> {
+        faer::Mat::from_fn(v.len(), v.first().map_or(0, |r| r.len()), |i, j| v[i][j])
+    }
+
+    fn assert_close<T: Field>(got: &faer::Mat<T>, want: &[Vec<T>], what: &str) {
+        let scale = want.iter().flatten().map(|x| x.abs()).fold(1.0, f64::max);
+        for (i, row) in want.iter().enumerate() {
+            for (j, &w) in row.iter().enumerate() {
+                let d = (got[(i, j)] - w).abs();
+                assert!(d <= 1e-12 * scale, "{what} ({i},{j}): diff {d}");
+            }
+        }
+    }
+
+    fn is_singular<T>(r: Result<T>) -> bool {
+        matches!(r, Err(Error::LinAlg(m)) if m == "Singular matrix")
+    }
+
+    #[test]
+    fn solve_matches_scalar_oracle() {
+        let mut seed = 7;
+        for &(n, m) in &[(1, 1), (2, 2), (3, 1), (8, 8), (17, 3), (64, 64), (100, 5)] {
+            let (a, b) = (rmat(n, n, &mut seed, true), rmat(n, m, &mut seed, false));
+            let want = lu_solve_scalar(a.clone(), b.clone()).unwrap();
+            let got = super::solve(mat_of(&a).as_ref(), mat_of(&b).as_ref()).unwrap();
+            assert_close(&got, &want, &format!("solve {n}x{m}"));
+        }
+    }
+
+    #[test]
+    fn csolve_matches_scalar_oracle() {
+        let mut seed = 11;
+        for &(n, m) in &[(1, 1), (4, 2), (8, 8), (33, 4)] {
+            let c = |re: Vec<Vec<f64>>, im: Vec<Vec<f64>>| -> Vec<Vec<super::c64>> {
+                re.iter().zip(&im).map(|(r, i)| r.iter().zip(i).map(|(&x, &y)| super::c64::new(x, y)).collect()).collect()
+            };
+            let a = c(rmat(n, n, &mut seed, true), rmat(n, n, &mut seed, false));
+            let b = c(rmat(n, m, &mut seed, false), rmat(n, m, &mut seed, false));
+            let want = lu_solve_scalar(a.clone(), b.clone()).unwrap();
+            let got = super::csolve(mat_of(&a).as_ref(), mat_of(&b).as_ref()).unwrap();
+            assert_close(&got, &want, &format!("csolve {n}x{m}"));
+        }
+    }
+
+    #[test]
+    fn inv_matches_scalar_oracle() {
+        let mut seed = 13;
+        for n in [1, 2, 5, 8, 40] {
+            let a = rmat(n, n, &mut seed, true);
+            let id: Vec<Vec<f64>> = (0..n).map(|i| (0..n).map(|j| if i == j { 1.0 } else { 0.0 }).collect()).collect();
+            let want = lu_solve_scalar(a.clone(), id).unwrap();
+            let got = super::inv(mat_of(&a).as_ref()).unwrap();
+            assert_close(&got, &want, &format!("inv {n}"));
+        }
+    }
+
+    #[test]
+    fn singular_inputs_raise_like_the_oracle() {
+        let mut seed = 17;
+        let mut zero_col = rmat(5, 5, &mut seed, true);
+        zero_col.iter_mut().for_each(|r| r[2] = 0.0);
+        let mut dup_row = rmat(5, 5, &mut seed, true);
+        dup_row[3] = dup_row[1].clone();
+        let mut nan_col = rmat(5, 5, &mut seed, true);
+        nan_col.iter_mut().for_each(|r| r[0] = f64::NAN);
+        let b = rmat(5, 2, &mut seed, false);
+        for (name, a) in [("zero column", zero_col), ("duplicate row", dup_row), ("NaN column", nan_col)] {
+            assert!(is_singular(lu_solve_scalar(a.clone(), b.clone())), "oracle {name}");
+            assert!(is_singular(super::solve(mat_of(&a).as_ref(), mat_of(&b).as_ref())), "solve {name}");
+            assert!(is_singular(super::inv(mat_of(&a).as_ref())), "inv {name}");
+        }
+    }
+}
