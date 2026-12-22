@@ -96,6 +96,21 @@ New / old time from the second run:
 
 Result: SRS-STATESP-013 fails. `solve` is slower below n = 8, `csolve` at n = 2, and `inv` below n = 16. Decision 8 keeps the old LU below a cutoff; candidate cutoffs are n < 8 for `solve` and `csolve` and n < 16 for `inv`.
 
+### After the small-size fallback (187b4e4)
+
+`solve` and `csolve` use the original LU below n = 8 and `inv` below n = 16. Same method as above, old `eed49b7` against the working tree that became `187b4e4`, median of 5 runs, load average 13–21.
+
+| n | `solve` | `csolve` | `inv` |
+|---|---|---|---|
+| 2 | 0.97 | 0.98 | 0.97 |
+| 4 | 0.99 | 1.05 | 0.94 |
+| 7 | 1.01 | 1.02 | 1.05 |
+| 8 | 0.97 | 0.60 | 0.96 |
+| 15 | 0.68 | 0.42 | 1.00 |
+| 16 | 0.52 | 0.40 | 0.65 |
+
+Result: SRS-STATESP-013 is met. Every case is at most 1.05; below the cutoffs both builds run the same LU, so the spread is load noise.
+
 ## TODOs
 
 - [x] Save this plan to `plans/` and commit it
