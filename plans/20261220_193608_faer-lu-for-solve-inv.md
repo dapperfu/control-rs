@@ -74,6 +74,28 @@ At n = 768 and 1024 the result depends on the run and on the number of right-han
 
 Side effect found: faer's `rayon` feature is off in this project (`default-features = false`). Turning it on changes faer's global default parallelism from `Seq` to `Rayon(0)` for every faer operation in the library, not only the LU.
 
+## Small-n check
+
+Old LU (`eed49b7`) against faer LU (`17408f0`), separate release builds of a scratch program alternated, 200 000 calls per timing, median of 5 runs (n = 2, 4, 8) and 3 runs (n ≥ 8, second table). `solve` and `csolve` use 2 right-hand sides. Load average 7–9 for the first table, 3–7 for the second.
+
+| n | `solve` | `csolve` | `inv` |
+|---|---|---|---|
+| 2 | 264 → 397 ns (1.51) | 293 → 396 ns (1.35) | 281 → 516 ns (1.84) |
+| 4 | 472 → 565 ns (1.20) | 696 → 615 ns (0.88) | 568 → 1140 ns (2.01) |
+| 8 | 1316 → 1259 ns (0.96) | 2356 → 1404 ns (0.60) | 2030 → 2580 ns (1.27) |
+
+New / old time from the second run:
+
+| n | `solve` | `csolve` | `inv` |
+|---|---|---|---|
+| 8 | 0.79 | 0.59 | 1.19 |
+| 12 | 0.76 | 0.48 | 1.03 |
+| 16 | 0.58 | 0.43 | 0.62 |
+| 24 | 0.37 | 0.37 | 0.55 |
+| 32 | 0.29 | 0.32 | 0.29 |
+
+Result: SRS-STATESP-013 fails. `solve` is slower below n = 8, `csolve` at n = 2, and `inv` below n = 16. Decision 8 keeps the old LU below a cutoff; candidate cutoffs are n < 8 for `solve` and `csolve` and n < 16 for `inv`.
+
 ## TODOs
 
 - [x] Save this plan to `plans/` and commit it
@@ -83,7 +105,7 @@ Side effect found: faer's `rayon` feature is off in this project (`default-featu
 - [x] Switch `solve` and `csolve` to faer's partial-pivot LU with the singular-pivot check and the measured cutoff
 - [x] Switch `inv` to faer's LU inverse with the same check
 - [x] Confirm `det` is faer-backed and add a test if none covers it
-- [ ] Small-n check: old vs new at n = 2, 4, 8, no more than 5% slower
+- [x] Small-n check: old vs new at n = 2, 4, 8, no more than 5% slower
 - [ ] Targeted timings: `forced_response`, `c2d`, `step_response` and other `solve` callers, old vs new builds alternated
 - [ ] Run the full test suite
 - [ ] Full TP-001 rerun; record results here and in `docs/bench`
