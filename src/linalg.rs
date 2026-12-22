@@ -179,6 +179,67 @@ impl Field for c64 {
     }
 }
 
+/// Below this size `solve` and `csolve` use `lu_solve_small` (small-n check in the plan).
+const LU_SMALL_SOLVE: usize = 8;
+/// Below this size `inv` solves against the identity with `lu_solve_small`.
+const LU_SMALL_INV: usize = 16;
+
+/// Purpose: The original unblocked partial-pivot LU solve, kept for small matrices and as the test oracle.
+/// Rationale: faer's LU has more fixed overhead; the small-n check in plans/20261220_193608_faer-lu-for-solve-inv.md found it up to 1.5x slower for `solve` below n = 8 and up to 2x slower for `inv` below n = 16.
+/// Reference: Req: SRS-STATESP-013, plans/20261220_193608_faer-lu-for-solve-inv.md
+#[allow(clippy::needless_range_loop)]
+fn lu_solve_small<T: Field>(mut a: Vec<Vec<T>>, mut b: Vec<Vec<T>>) -> Result<Vec<Vec<T>>> {
+    let n = a.len();
+    let m = b.first().map_or(0, |r| r.len());
+    for k in 0..n {
+        let p = (k..n)
+            .max_by(|&i, &j| {
+                a[i][k]
+                    .abs()
+                    .partial_cmp(&a[j][k].abs())
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .unwrap_or(k);
+        if a[p][k].abs() == 0.0 || a[p][k].abs().is_nan() {
+            return Err(Error::LinAlg("Singular matrix".into()));
+        }
+        a.swap(k, p);
+        b.swap(k, p);
+        for i in k + 1..n {
+            let f = a[i][k] / a[k][k];
+            if f.abs() == 0.0 {
+                continue;
+            }
+            for j in k..n {
+                let t = a[k][j];
+                a[i][j] = a[i][j] - f * t;
+            }
+            for j in 0..m {
+                let t = b[k][j];
+                b[i][j] = b[i][j] - f * t;
+            }
+        }
+    }
+    for k in (0..n).rev() {
+        for j in 0..m {
+            let mut s = b[k][j];
+            for l in k + 1..n {
+                s = s - a[k][l] * b[l][j];
+            }
+            b[k][j] = s / a[k][k];
+        }
+    }
+    Ok(b)
+}
+
+fn to_vv<T: Copy>(a: MatRef<'_, T>) -> Vec<Vec<T>> {
+    (0..a.nrows()).map(|i| (0..a.ncols()).map(|j| a[(i, j)]).collect()).collect()
+}
+
+fn mat_vv<T: Copy>(x: &[Vec<T>], ncols: usize) -> Mat<T> {
+    Mat::from_fn(x.len(), ncols, |i, j| x[i][j])
+}
+
 /// Smallest matrix size at which the LU factorization and solve run on rayon threads.
 /// Measured in plans/20261220_193608_faer-lu-for-solve-inv.md: threads lost at every size up to 1024 and won from 1536.
 const LU_PAR_MIN: usize = 1536;
@@ -188,6 +249,9 @@ const LU_PAR_MIN: usize = 1536;
 /// Constraints: Threads only from `LU_PAR_MIN`, passing its own `Par` so faer's global default (single-threaded, set at load) is not used.
 /// Reference: Req: SRS-STATESP-012, plans/20261220_193608_faer-lu-for-solve-inv.md
 fn lu_solve<T: Field + faer::traits::ComplexField>(a: MatRef<'_, T>, b: MatRef<'_, T>) -> Result<Mat<T>> {
+    if a.nrows() < LU_SMALL_SOLVE {
+        return Ok(mat_vv(&lu_solve_small(to_vv(a), to_vv(b))?, b.ncols()));
+    }
     use faer::dyn_stack::{MemBuffer, MemStack};
     use faer::linalg::lu::partial_pivoting::solve;
     let (lu, fwd, bwd, par) = lu_factor(a)?;
@@ -248,6 +312,9 @@ pub fn inv(a: MatRef<'_, f64>) -> Result<Mat<f64>> {
         return Err(Error::Dimension("solve: incompatible dimensions".into()));
     }
     let n = a.nrows();
+    if n < LU_SMALL_INV {
+        return Ok(mat_vv(&lu_solve_small(to_vv(a), to_vv(eye(n).as_ref()))?, n));
+    }
     let (lu, fwd, bwd, par) = lu_factor(a)?;
     let perm = faer::perm::PermRef::new_checked(&fwd, &bwd, n);
     let mut out = Mat::<f64>::zeros(n, n);
@@ -780,51 +847,8 @@ pub fn np_array_repr(a: MatRef<'_, f64>) -> String {
 #[cfg(test)]
 mod oracle {
     use super::{Error, Field, Result};
+    use super::lu_solve_small as lu_solve_scalar;
 
-    #[allow(clippy::needless_range_loop)] // verbatim copy of the old LU
-    pub fn lu_solve_scalar<T: Field>(mut a: Vec<Vec<T>>, mut b: Vec<Vec<T>>) -> Result<Vec<Vec<T>>> {
-        let n = a.len();
-        let m = b.first().map_or(0, |r| r.len());
-        for k in 0..n {
-            let p = (k..n)
-                .max_by(|&i, &j| {
-                    a[i][k]
-                        .abs()
-                        .partial_cmp(&a[j][k].abs())
-                        .unwrap_or(std::cmp::Ordering::Equal)
-                })
-                .unwrap_or(k);
-            if a[p][k].abs() == 0.0 || a[p][k].abs().is_nan() {
-                return Err(Error::LinAlg("Singular matrix".into()));
-            }
-            a.swap(k, p);
-            b.swap(k, p);
-            for i in k + 1..n {
-                let f = a[i][k] / a[k][k];
-                if f.abs() == 0.0 {
-                    continue;
-                }
-                for j in k..n {
-                    let t = a[k][j];
-                    a[i][j] = a[i][j] - f * t;
-                }
-                for j in 0..m {
-                    let t = b[k][j];
-                    b[i][j] = b[i][j] - f * t;
-                }
-            }
-        }
-        for k in (0..n).rev() {
-            for j in 0..m {
-                let mut s = b[k][j];
-                for l in k + 1..n {
-                    s = s - a[k][l] * b[l][j];
-                }
-                b[k][j] = s / a[k][k];
-            }
-        }
-        Ok(b)
-    }
 
     fn lcg(seed: &mut u64) -> f64 {
         *seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
@@ -857,7 +881,7 @@ mod oracle {
     #[test]
     fn solve_matches_scalar_oracle() {
         let mut seed = 7;
-        for &(n, m) in &[(1, 1), (2, 2), (3, 1), (8, 8), (17, 3), (64, 64), (100, 5)] {
+        for &(n, m) in &[(1, 1), (2, 2), (3, 1), (7, 2), (8, 8), (17, 3), (64, 64), (100, 5)] {
             let (a, b) = (rmat(n, n, &mut seed, true), rmat(n, m, &mut seed, false));
             let want = lu_solve_scalar(a.clone(), b.clone()).unwrap();
             let got = super::solve(mat_of(&a).as_ref(), mat_of(&b).as_ref()).unwrap();
@@ -883,7 +907,7 @@ mod oracle {
     #[test]
     fn inv_matches_scalar_oracle() {
         let mut seed = 13;
-        for n in [1, 2, 5, 8, 40] {
+        for n in [1, 2, 5, 8, 15, 16, 40] {
             let a = rmat(n, n, &mut seed, true);
             let id: Vec<Vec<f64>> = (0..n).map(|i| (0..n).map(|j| if i == j { 1.0 } else { 0.0 }).collect()).collect();
             let want = lu_solve_scalar(a.clone(), id).unwrap();
@@ -915,20 +939,23 @@ mod oracle {
         assert!(worst <= 1e-10, "inv residual {worst}");
     }
 
+    /// Size 5 takes the small-matrix path; size 20 takes faer's LU in `solve` and `inv`.
     #[test]
     fn singular_inputs_raise_like_the_oracle() {
         let mut seed = 17;
-        let mut zero_col = rmat(5, 5, &mut seed, true);
-        zero_col.iter_mut().for_each(|r| r[2] = 0.0);
-        let mut dup_row = rmat(5, 5, &mut seed, true);
-        dup_row[3] = dup_row[1].clone();
-        let mut nan_col = rmat(5, 5, &mut seed, true);
-        nan_col.iter_mut().for_each(|r| r[0] = f64::NAN);
-        let b = rmat(5, 2, &mut seed, false);
-        for (name, a) in [("zero column", zero_col), ("duplicate row", dup_row), ("NaN column", nan_col)] {
-            assert!(is_singular(lu_solve_scalar(a.clone(), b.clone())), "oracle {name}");
-            assert!(is_singular(super::solve(mat_of(&a).as_ref(), mat_of(&b).as_ref())), "solve {name}");
-            assert!(is_singular(super::inv(mat_of(&a).as_ref())), "inv {name}");
+        for n in [5, 20] {
+            let mut zero_col = rmat(n, n, &mut seed, true);
+            zero_col.iter_mut().for_each(|r| r[2] = 0.0);
+            let mut dup_row = rmat(n, n, &mut seed, true);
+            dup_row[3] = dup_row[1].clone();
+            let mut nan_col = rmat(n, n, &mut seed, true);
+            nan_col.iter_mut().for_each(|r| r[0] = f64::NAN);
+            let b = rmat(n, 2, &mut seed, false);
+            for (name, a) in [("zero column", zero_col), ("duplicate row", dup_row), ("NaN column", nan_col)] {
+                assert!(is_singular(lu_solve_scalar(a.clone(), b.clone())), "oracle {name} n={n}");
+                assert!(is_singular(super::solve(mat_of(&a).as_ref(), mat_of(&b).as_ref())), "solve {name} n={n}");
+                assert!(is_singular(super::inv(mat_of(&a).as_ref())), "inv {name} n={n}");
+            }
         }
     }
 }
