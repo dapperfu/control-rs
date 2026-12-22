@@ -82,7 +82,7 @@ Side effect found: faer's `rayon` feature is off in this project (`default-featu
 - [x] Measure faer LU single- and multi-threaded at n = 64..1024 and record the rayon cutoff here
 - [x] Switch `solve` and `csolve` to faer's partial-pivot LU with the singular-pivot check and the measured cutoff
 - [x] Switch `inv` to faer's LU inverse with the same check
-- [ ] Confirm `det` is faer-backed and add a test if none covers it
+- [x] Confirm `det` is faer-backed and add a test if none covers it
 - [ ] Small-n check: old vs new at n = 2, 4, 8, no more than 5% slower
 - [ ] Targeted timings: `forced_response`, `c2d`, `step_response` and other `solve` callers, old vs new builds alternated
 - [ ] Run the full test suite

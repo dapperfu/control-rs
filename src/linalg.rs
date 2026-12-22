@@ -932,3 +932,32 @@ mod oracle {
         }
     }
 }
+
+/// Purpose: Known-value tests for `det`, which wraps faer's LU-based `determinant()`.
+/// Reference: Req: SRS-STATESP-012, plans/20261220_193608_faer-lu-for-solve-inv.md
+#[cfg(test)]
+mod det_tests {
+    use super::{Mat, det};
+
+    fn m(rows: &[&[f64]]) -> Mat<f64> {
+        Mat::from_fn(rows.len(), rows.first().map_or(0, |r| r.len()), |i, j| rows[i][j])
+    }
+
+    #[test]
+    fn det_known_values() {
+        assert_eq!(det(Mat::<f64>::zeros(0, 0).as_ref()), 1.0, "empty matrix, numpy gives 1.0");
+        assert!((det(m(&[&[1., 2.], &[3., 4.]]).as_ref()) + 2.0).abs() < 1e-14, "2x2");
+        assert!((det(m(&[&[0., 1.], &[1., 0.]]).as_ref()) + 1.0).abs() < 1e-14, "row swap flips the sign");
+        assert_eq!(det(m(&[&[1., 2.], &[2., 4.]]).as_ref()), 0.0, "singular");
+        let t = m(&[&[2., 7., -1.], &[0., -3., 5.], &[0., 0., 0.5]]);
+        assert!((det(t.as_ref()) + 3.0).abs() < 1e-14, "triangular: product of the diagonal");
+    }
+
+    #[test]
+    fn det_is_multiplicative() {
+        let a = Mat::from_fn(40, 40, |i, j| ((i * 7 + j * 13) % 11) as f64 / 11.0 + if i == j { 2.0 } else { 0.0 });
+        let b = Mat::from_fn(40, 40, |i, j| ((i * 5 + j * 3) % 7) as f64 / 7.0 - 0.4 + if i == j { 1.5 } else { 0.0 });
+        let (da, db, dab) = (det(a.as_ref()), det(b.as_ref()), det((&a * &b).as_ref()));
+        assert!((dab - da * db).abs() <= 1e-10 * dab.abs(), "{dab} vs {da} * {db}");
+    }
+}
